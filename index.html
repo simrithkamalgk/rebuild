@@ -6,7 +6,6 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rebuild">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -23,13 +22,13 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html{background:#000}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
-#app{position:fixed;inset:0;display:flex;flex-direction:column;background:#000}
+#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#000}
 #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:16px}
 body{-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{flex:none;z-index:5;background:#000;padding:calc(var(--st) + 2px) 14px 6px;border-bottom:1px solid #0d0f16}
+.top{flex:none;z-index:5;background:#000;padding:calc(var(--st) + 6px) 14px 6px;border-bottom:1px solid #0d0f16}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand h1{margin:0;font-size:21px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .brand h1 img{width:28px;height:28px;border-radius:8px}
@@ -125,7 +124,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .chart svg{width:100%;height:auto;display:block}
 .legend{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
-nav{flex:none;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:4px 6px max(4px, calc(var(--sb) - 16px))}
+nav{flex:none;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:4px 6px max(6px, calc(var(--sb) - 12px))}
 nav button{flex:1;border:0;background:transparent;color:var(--muted);font-size:10.5px;padding:6px 0 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--teal)}
@@ -718,7 +717,7 @@ async function connect() {
 }
 
 /* ======================= start ======================= */
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
