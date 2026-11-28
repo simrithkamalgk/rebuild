@@ -98,8 +98,18 @@ select.f{appearance:none;-webkit-appearance:none}
 .it .k{font-weight:800;color:var(--org);font-size:14px;text-align:right;white-space:nowrap}
 .it .k small{display:block;color:var(--grn);font-weight:600;font-size:11px}
 .add{width:38px;height:38px;border-radius:11px;border:0;background:var(--head);color:var(--teal);font-size:21px;font-weight:800;flex:none}
-.meal{margin-top:12px}.meal:first-child{margin-top:0}
-.meal .mh{display:flex;align-items:center;gap:8px;padding:4px 0}
+
+.meal .mh{display:flex;align-items:center;gap:8px;padding:9px 10px;margin:0 -10px;border-radius:14px;cursor:pointer;transition:background .2s}
+.meal:not(.empty) .mh:active{background:var(--surf2)}
+.meal .mh span em{display:block;font-style:normal;font-weight:800;color:var(--org);font-size:14px;font-variant-numeric:tabular-nums}
+.meal .mh span small{display:block;font-size:10.5px;color:var(--muted)}
+.meal.empty .mh{cursor:default}
+.mchev{font-style:normal;color:var(--muted);font-size:18px;line-height:1;transition:transform .3s cubic-bezier(.3,1.2,.5,1);transform:rotate(-90deg)}
+.meal.open .mchev{transform:none}
+.mbody{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.3,1,.4,1)}
+.mbody>div{overflow:hidden;min-height:0}
+.meal.open .mbody{grid-template-rows:1fr}
+.meal{border-top:1px solid var(--border)}.dsum+.meal{border-top:0}
 .meal .mh b{font-size:14.5px}.meal .mh span{flex:1;text-align:right;font-size:12px;color:var(--muted)}
 .meal .mh button{border:1px solid var(--border);background:var(--surf2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--teal)}
 .meal .list .it{cursor:pointer}.meal .list .it:active{opacity:.6}
@@ -745,7 +755,7 @@ function renderToday() {
       '<button data-q="health" id="qHealth">' + qi(QI.health, healthBusy) + (healthBusy ? 'Syncing…' : 'Sync Health') + '</button></div>' +
     '<div class="qhint">Hold a button for more</div>' +
     '<div class="card"><h3>This week</h3><div class="wkr">' + wk + '</div></div>' +
-    '<div class="card"><h3>' + (cur === todayKey() ? "Today's" : label(cur)) + ' diary <span style="letter-spacing:0">tap an item to edit</span></h3>' + diaryHTML(cur) + '</div>' +
+    '<div class="card"><h3>' + (cur === todayKey() ? "Today's" : label(cur)) + ' diary <span style="letter-spacing:0">tap a meal to open</span></h3>' + diaryHTML(cur) + '</div>' +
     '<div class="minis">' +
       '<div><b style="color:' + (kOk ? 'var(--grn)' : 'var(--yel)') + '">' + tw('m-kcal', t.kcal, 0) + '</b><small>kcal / ' + fmt(T.kcal) + '</small></div>' +
       '<div><b style="color:var(--pur)">' + tw('m-sleep', r.sleep, 1) + '</b><small>sleep h</small></div>' +
@@ -1013,8 +1023,13 @@ function diaryHTML(k) {
   MEALS.forEach(m => {
     const list = items.filter(f => (f.meal || mealOf(f.time)) === m[0]).sort((a, b) => String(a.time).localeCompare(String(b.time)));
     const kc = list.reduce((a, f) => a + f.kcal, 0), pr = list.reduce((a, f) => a + f.protein, 0);
-    out += '<div class="meal"><div class="mh"><b>' + m[1] + ' ' + m[0] + '</b><span>' + (list.length ? fmt(kc) + ' kcal · ' + Math.round(pr) + ' g P' : '') + '</span><button onclick="RB.addTo(\'' + m[0] + '\')">+ Add</button></div>' +
-      (list.length ? '<div class="list">' + list.map(row).join('') + '</div>' : '') + '</div>';
+    const open = !!MOPEN[m[0]] && list.length;
+    out += '<div class="meal' + (open ? ' open' : '') + (list.length ? '' : ' empty') + '" data-meal="' + m[0] + '">' +
+      '<div class="mh" onclick="RB.togMeal(\'' + m[0] + '\')"><b>' + m[1] + ' ' + m[0] + '</b>' +
+      '<span>' + (list.length ? '<em>' + fmt(kc) + ' kcal</em><small>' + Math.round(pr) + ' g P · ' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</small>' : '<small>nothing yet</small>') + '</span>' +
+      (list.length ? '<i class="mchev">⌄</i>' : '') +
+      '<button onclick="event.stopPropagation();RB.addTo(\'' + m[0] + '\')">+ Add</button></div>' +
+      (list.length ? '<div class="mbody"><div><div class="list">' + list.map(row).join('') + '</div></div></div>' : '') + '</div>';
   });
   if (n0(h.kcal) > 0) out += '<div class="muted mt">+ ' + fmt(h.kcal) + ' kcal · ' + Math.round(n0(h.protein)) + ' g P logged in Google Health (edit it there).</div>';
   const wt = water.reduce((a, f) => a + f.water, 0) + n0(h.water);
@@ -1034,6 +1049,11 @@ function servingText(f) {
   return r(a) + ' ' + u;
 }
 function splitServing(n) { const m = String(n || '').match(/^(.*?)\s*\(([^()]*)\)\s*$/); return m && m[1] ? [m[1], m[2]] : [String(n || ''), '']; }
+const MOPEN = {};
+function togMeal(m) {
+  MOPEN[m] = !MOPEN[m];
+  document.querySelectorAll('.meal[data-meal="' + m + '"]').forEach(el => { if (!el.classList.contains('empty')) el.classList.toggle('open', MOPEN[m]); });
+}
 function addTo(meal) {
   RB._meal = { m: meal, t: Date.now() };
   const ic = (MEALS.find(m => m[0] === meal) || [])[1] || '';
@@ -1447,7 +1467,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.7.1';
+const VERSION = '2.8.0';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
@@ -1459,7 +1479,7 @@ function start() {
 window.RB = { tab, go, shift, today: todayKey, toggle, stepW, saveDay, water, fq: v => { foodQuery = v; renderFoodList(); }, fc: c => { foodCat = c; renderFood(); },
   pickFood, setQ, qStep, qPrev, addPicked, addCustom, delFood, doDel: id => { queue({ action: 'deleteFood', cid: id }); toast('Removed'); },
   camera, library, runScan, scanTog, scanQ, scanAdd, pickSession, draftSet, copyLast, saveWorkout, sr: n => { statRange = n; renderStats(); }, sl: n => { statLift = n; renderStats(); },
-  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth, editEntry, edMeal, edL, edQ, saveEdit, addTo, adSearch };
+  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth, editEntry, edMeal, edL, edQ, saveEdit, addTo, adSearch, togMeal };
 
 (function () {
   const pt = document;
