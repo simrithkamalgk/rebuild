@@ -509,6 +509,7 @@ async function runScan() {
   try {
     const j = await api({ action: 'scan', image: RB._photo.split(',')[1], mime: 'image/jpeg', hint: ($('hintIn') || {}).value || '' }, 90000);
     RB._scan = j.items.map(x => Object.assign({ on: true, q: 1 }, x));
+    RB._scanInfo = j.model ? 'Read by ' + j.model + (j.secs ? ' in ' + j.secs + ' s' : '') : 'Read by an old version of the sheet code: redeploy it as a New version';
     showScan(j.note);
   } catch (e) {
     b.disabled = false; b.textContent = 'Try again';
@@ -528,7 +529,7 @@ function showScan(note) {
       '<div class="muted">' + Math.round(x.kcal * x.q) + ' kcal · ' + Math.round(x.protein * x.q * 10) / 10 + ' g P · ' + Math.round(x.carbs * x.q) + ' C · ' + Math.round(x.fat * x.q) + ' F</div>' +
       '<div class="mini">' + [0.5, 1, 1.5, 2].map(q => '<button class="' + (x.q === q ? 'on' : '') + '" onclick="RB.scanQ(' + i + ',' + q + ')">' + (q === 1 ? 'as shown' : '× ' + q) + '</button>').join('') + '</div></div></div>').join('') + '</div>' +
     '<button class="btn grn full mt" onclick="RB.scanAdd()">Add ' + Math.round(sum.k) + ' kcal · ' + Math.round(sum.p) + ' g protein</button>' +
-    '<div class="muted mt center">AI estimate. Adjust the portion if it looks off.</div>');
+    '<div class="muted mt center">AI estimate. Adjust the portion if it looks off.<br><span style="color:#5b6274">' + esc(RB._scanInfo || '') + '</span></div>');
 }
 function scanTog(i) { RB._scan[i].on = !RB._scan[i].on; showScan(); }
 function scanQ(i, q) { RB._scan[i].q = q; showScan(); }
@@ -694,7 +695,8 @@ function settings() {
     '<div class="muted mt">App key</div><input class="f" id="sKey" value="' + esc(cfg.key) + '">' +
     '<button class="btn pri full mt" onclick="RB.saveCfg()">Save and reconnect</button>' +
     '<button class="btn full mt" onclick="RB.reloadApp()">Reload app (get latest version)</button>' +
-    '<div class="muted mt">Changes waiting: ' + Q.length + '. Version ' + VERSION + '.</div>');
+    '<div class="muted mt">Changes waiting: ' + Q.length + '. App version ' + VERSION + '.</div><div class="muted" id="srvInfo">Checking sheet code…</div>');
+  api({ action: 'ping' }, 20000).then(j => { const el = $('srvInfo'); if (el) el.textContent = j.codeVersion ? 'Sheet code ' + j.codeVersion + ' · scan model ' + j.model : 'Sheet code is an old version: redeploy it as a New version'; }).catch(e => { const el = $('srvInfo'); if (el) el.textContent = 'Sheet not reachable: ' + e.message; });
 }
 async function saveCfg() {
   const u = $('sUrl').value.trim(), k = $('sKey').value.trim();
@@ -725,7 +727,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
