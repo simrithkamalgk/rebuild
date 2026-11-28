@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rebuild">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -23,11 +23,11 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html{background:#000}
 html,body{margin:0;background:#000;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior-y:none}
-body{padding-bottom:calc(78px + var(--sb));-webkit-user-select:none;user-select:none}
+body{padding-bottom:calc(64px + var(--sb));-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:sticky;top:0;z-index:5;background:#000;padding:calc(var(--st) + 10px) 14px 8px;border-bottom:1px solid #0d0f16}
+.top{position:sticky;top:0;z-index:5;background:#000;padding:calc(var(--st) + 16px) 14px 6px;border-bottom:1px solid #0d0f16}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand h1{margin:0;font-size:21px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .brand h1 img{width:28px;height:28px;border-radius:8px}
@@ -38,11 +38,11 @@ button{cursor:pointer}
 .ico{width:36px;height:36px;border-radius:11px;border:1px solid var(--border);background:var(--surf);display:flex;align-items:center;justify-content:center;font-size:16px;position:relative}
 .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--grn)}
 .dot.pend{background:var(--yel)}.dot.off{background:var(--red)}
-.datebar{display:flex;align-items:center;gap:8px;margin-top:10px}
-.datebar button{width:42px;height:42px;border-radius:13px;border:1px solid var(--border);background:var(--surf);font-size:18px}
-.datebar .d{flex:1;position:relative;height:42px;border-radius:13px;background:var(--head);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--yel);font-size:15px}
+.datebar{display:flex;align-items:center;gap:8px;margin-top:8px}
+.datebar button{width:40px;height:40px;border-radius:13px;border:1px solid var(--border);background:var(--surf);font-size:18px}
+.datebar .d{flex:1;position:relative;height:40px;border-radius:13px;background:var(--head);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--yel);font-size:15px}
 .datebar .d input{position:absolute;inset:0;opacity:0;width:100%}
-.sub{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+.sub{font-size:12px;color:var(--muted);text-align:center;margin-top:5px}
 .wrap{padding:4px 12px 0}
 .card{background:var(--surf);border:1px solid var(--border);border-radius:18px;padding:14px;margin:10px 0}
 .card h3{margin:0 0 10px;font-size:11.5px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -123,14 +123,14 @@ select.f{appearance:none;-webkit-appearance:none}
 .chart svg{width:100%;height:auto;display:block}
 .legend{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:6px 6px calc(6px + var(--sb))}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:4px 6px max(4px, calc(var(--sb) - 16px))}
 nav button{flex:1;border:0;background:transparent;color:var(--muted);font-size:10.5px;padding:6px 0 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--teal)}
 .page{display:none;animation:fade .2s}
 .page.on{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-.toast{position:fixed;left:50%;bottom:calc(90px + var(--sb));transform:translateX(-50%) translateY(16px);opacity:0;background:var(--grn);color:#02150d;font-weight:800;padding:12px 18px;border-radius:14px;transition:.22s;z-index:40;max-width:90%;text-align:center;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(76px + var(--sb));transform:translateX(-50%) translateY(16px);opacity:0;background:var(--grn);color:#02150d;font-weight:800;padding:12px 18px;border-radius:14px;transition:.22s;z-index:40;max-width:90%;text-align:center;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{background:var(--red);color:#2a0606}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;display:none;align-items:flex-end}
@@ -716,7 +716,7 @@ async function connect() {
 }
 
 /* ======================= start ======================= */
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
