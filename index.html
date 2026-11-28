@@ -104,6 +104,17 @@ select.f{appearance:none;-webkit-appearance:none}
 .meal .mh button{border:1px solid var(--border);background:var(--surf2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--teal)}
 .meal .list .it{cursor:pointer}.meal .list .it:active{opacity:.6}
 .gh{color:#4ADE80;font-weight:700}
+.src{font-weight:700;font-size:10px;padding:1px 6px;border-radius:6px;letter-spacing:.2px}
+.src.g{color:#4ADE80;background:rgba(74,222,128,.12)}.src.s{color:#FB7185;background:rgba(251,113,133,.12)}.src.a{color:#38BDF8;background:rgba(56,189,248,.12)}
+[data-theme=light] .src.g{color:#15803D;background:#DCFCE7}[data-theme=light] .src.s{color:#BE123C;background:#FFE4E6}[data-theme=light] .src.a{color:#0369A1;background:#E0F2FE}
+.meal .it .nm small{display:block}.meal .it .nm small.mac{margin-top:1px}.meal .it .nm small.mac i{font-style:normal;font-weight:700}
+.meal .it .k{text-align:right;font-weight:800}.meal .it .k small{display:block;font-size:10px;color:var(--muted);font-weight:600}
+.dsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.dsum div{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:8px}
+.dsum b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.dsum small{display:block;font-size:10px;color:var(--muted)}
+.db{display:block;height:4px;border-radius:4px;background:var(--border);margin-top:6px;overflow:hidden}.db i{display:block;height:100%;border-radius:4px;transition:width .8s}
+.ghnote{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);border-radius:14px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
+.ghnote b{display:block;color:var(--text);margin-bottom:2px}
 .chev{color:var(--muted);font-size:20px;line-height:1;margin-left:2px}
 .wchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px}
 .wchips button{border:1px solid var(--border);background:var(--surf2);border-radius:12px;padding:5px 9px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center}
@@ -982,8 +993,21 @@ function diaryHTML(k) {
   const items = D.food.filter(f => f.date === k && f.item !== 'Water');
   const water = D.food.filter(f => f.date === k && f.item === 'Water').sort((a, b) => String(a.time).localeCompare(String(b.time)));
   const h = (D.health && D.health[k]) || {};
-  const row = f => '<div class="it" onclick="RB.editEntry(\'' + esc(f.id) + '\')"><div class="nm"><b>' + esc(f.item) + (f.qty && f.qty != 1 ? ' × ' + f.qty : '') + (f.pending ? ' <span style="color:var(--yel)">•</span>' : '') + '</b><small>' + esc(f.time) + ' · ' + (Math.round(f.protein * 10) / 10) + ' g P · ' + Math.round(f.carbs) + ' C · ' + Math.round(f.fat) + ' F' + (f.source === 'Scan' ? ' · 📷' : f.source === 'Google Health' ? ' · <span class="gh">Google Health</span>' : '') + '</small></div><div class="k">' + fmt(f.kcal) + '</div><span class="chev">›</span></div>';
-  let out = '';
+  const row = f => {
+    const gh = f.source === 'Google Health', sp = splitServing(f.item);
+    const qty = !gh && f.qty && f.qty != 1 ? ' × ' + f.qty : '';
+    const src = gh ? '<span class="src g">Google Health</span>' : f.source === 'Scan' ? '<span class="src s">Scan</span>' : '<span class="src a">App</span>';
+    return '<div class="it" onclick="RB.editEntry(\'' + esc(f.id) + '\')"><div class="nm"><b>' + esc(sp[0]) + qty + (f.pending ? ' <span style="color:var(--yel)">•</span>' : '') + '</b>' +
+      '<small>' + (sp[1] ? esc(sp[1]) + ' · ' : '') + esc(f.time) + ' · ' + src + '</small>' +
+      '<small class="mac"><i style="color:var(--grn)">' + (Math.round(f.protein * 10) / 10) + ' P</i> · ' + Math.round(f.carbs) + ' C · ' + Math.round(f.fat) + ' F</small></div>' +
+      '<div class="k">' + fmt(f.kcal) + '<small>kcal</small></div><span class="chev">›</span></div>';
+  };
+  const all = items.reduce((a, f) => { a.k += f.kcal; a.p += f.protein; a.c += f.carbs; a.f += f.fat; return a; }, { k: n0(h.kcal), p: n0(h.protein), c: n0(h.carbs), f: n0(h.fat) });
+  const T = D.targets, bar = (v, t, c) => '<span class="db"><i style="width:' + Math.min(100, Math.round(v / t * 100)) + '%;background:' + c + '"></i></span>';
+  let out = '<div class="dsum"><div><b>' + fmt(all.k) + '</b><small>/ ' + fmt(T.kcal) + ' kcal</small>' + bar(all.k, T.kcal, 'var(--org)') + '</div>' +
+    '<div><b style="color:var(--grn)">' + Math.round(all.p) + ' g</b><small>/ ' + T.protein + ' protein</small>' + bar(all.p, T.protein, 'var(--grn)') + '</div>' +
+    '<div><b>' + Math.round(all.c) + ' g</b><small>carbs</small>' + bar(all.c, T.carbs, 'var(--yel)') + '</div>' +
+    '<div><b>' + Math.round(all.f) + ' g</b><small>fat</small>' + bar(all.f, T.fat, 'var(--pink)') + '</div></div>';
   MEALS.forEach(m => {
     const list = items.filter(f => (f.meal || mealOf(f.time)) === m[0]).sort((a, b) => String(a.time).localeCompare(String(b.time)));
     const kc = list.reduce((a, f) => a + f.kcal, 0), pr = list.reduce((a, f) => a + f.protein, 0);
@@ -997,6 +1021,7 @@ function diaryHTML(k) {
     (n0(h.water) > 0 ? '<div class="muted">Includes ' + fmt(h.water, 2) + ' L from Google Health.</div>' : '') + '</div>';
   return out;
 }
+function splitServing(n) { const m = String(n || '').match(/^(.*?)\s*\(([^()]*)\)\s*$/); return m && m[1] ? [m[1], m[2]] : [String(n || ''), '']; }
 function addTo(meal) {
   RB._meal = { m: meal, t: Date.now() };
   const ic = (MEALS.find(m => m[0] === meal) || [])[1] || '';
@@ -1031,10 +1056,12 @@ function editEntry(id) {
   const per = { k: f.kcal / (n0(f.qty) || 1), p: f.protein / (n0(f.qty) || 1) };
   RB._edit.per = per;
   if (f.source === 'Google Health') {
-    sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(f.item) + '</div><div class="muted">' + esc(f.time) + ' · from Google Health · ' + fmt(f.kcal) + ' kcal · ' + (Math.round(f.protein * 10) / 10) + ' g P</div>' +
+    const sp = splitServing(f.item);
+    sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(sp[0]) + '</div><div class="muted">' + (sp[1] ? esc(sp[1]) + ' · ' : '') + esc(f.time) + '</div>' +
+      '<div class="macro mt"><div><b style="color:var(--org)">' + fmt(f.kcal) + '</b><small>kcal</small></div><div><b style="color:var(--grn)">' + (Math.round(f.protein * 10) / 10) + '</b><small>protein</small></div><div><b style="color:var(--yel)">' + Math.round(f.carbs) + '</b><small>carbs</small></div><div><b style="color:var(--pink)">' + Math.round(f.fat) + '</b><small>fat</small></div></div>' +
       '<div class="muted mt">Meal</div><div class="seg mt seg4" id="edMeal">' + MEALS.map(m => '<button class="' + (m[0] === RB._edit.meal ? 'on' : '') + '" onclick="RB.edMeal(this,\'' + m[0] + '\')">' + m[1] + ' ' + m[0] + '</button>').join('') + '</div>' +
-      '<button class="btn pri full mt" onclick="RB.saveEdit()">Save meal</button>' +
-      '<div class="muted mt">To change the amount or delete it, do it in the Google Health app. The next sync updates it here.</div>');
+      '<div class="ghnote mt"><b>Logged in Google Health</b>You can move it to another meal here. The amount and deleting can\'t be changed here: edit or delete it in the Fitbit / Google Health app, then tap Sync Health and it updates here.</div>' +
+      '<button class="btn pri full mt" onclick="RB.saveEdit()">Save meal</button>');
     return;
   }
   sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(f.item) + '</div><div class="muted">' + esc(f.time) + (f.source === 'Scan' ? ' · scanned' : '') + '</div>' +
@@ -1407,7 +1434,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.6.1';
+const VERSION = '2.7.0';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
