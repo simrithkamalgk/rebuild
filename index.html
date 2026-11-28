@@ -22,12 +22,14 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html{background:#000}
-html,body{margin:0;background:#000;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior-y:none}
-body{padding-bottom:calc(64px + var(--sb));-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--text);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:#000}
+#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:16px}
+body{-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:sticky;top:0;z-index:5;background:#000;padding:calc(var(--st) + 16px) 14px 6px;border-bottom:1px solid #0d0f16}
+.top{flex:none;z-index:5;background:#000;padding:calc(var(--st) + 2px) 14px 6px;border-bottom:1px solid #0d0f16}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand h1{margin:0;font-size:21px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .brand h1 img{width:28px;height:28px;border-radius:8px}
@@ -123,7 +125,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .chart svg{width:100%;height:auto;display:block}
 .legend{font-size:11px;color:var(--muted);margin-top:6px;display:flex;gap:12px;flex-wrap:wrap}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:4px 6px max(4px, calc(var(--sb) - 16px))}
+nav{flex:none;z-index:9;background:#000;border-top:1px solid #12141d;display:flex;padding:4px 6px max(4px, calc(var(--sb) - 16px))}
 nav button{flex:1;border:0;background:transparent;color:var(--muted);font-size:10.5px;padding:6px 0 4px;border-radius:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
 nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--teal)}
@@ -141,7 +143,7 @@ nav button.on{color:var(--teal)}
 .muted{color:var(--muted);font-size:12px}
 .mt{margin-top:10px}
 .center{text-align:center}
-.setup{padding:calc(var(--st) + 40px) 20px 40px;max-width:520px;margin:0 auto}
+.setup{padding:calc(var(--st) + 40px) 20px 40px;max-width:520px;margin:0 auto;height:100%;overflow-y:auto}
 .setup img{width:96px;height:96px;border-radius:24px;display:block;margin:0 auto 14px;box-shadow:0 0 40px rgba(34,211,238,.25)}
 .setup h2{text-align:center;margin:0 0 6px}
 .spin{width:22px;height:22px;border:3px solid #1f2a33;border-top-color:var(--teal);border-radius:50%;animation:sp 0.8s linear infinite;display:inline-block;vertical-align:middle}
@@ -317,7 +319,7 @@ const NAV = [
 ];
 function shell() {
   $('app').innerHTML =
-    '<div class="top" id="top"></div><div class="wrap">' + NAV.map(n => '<section class="page" id="p-' + n[0] + '"></section>').join('') + '</div>' +
+    '<div class="top" id="top"></div><div id="main"><div class="wrap">' + NAV.map(n => '<section class="page" id="p-' + n[0] + '"></section>').join('') + '</div></div>' +
     '<nav>' + NAV.map(n => '<button data-p="' + n[0] + '" onclick="RB.tab(\'' + n[0] + '\')"><svg viewBox="0 0 24 24">' + n[2] + '</svg>' + n[1] + '</button>').join('') + '</nav>';
 }
 function tab(p, noHash) {
@@ -325,7 +327,7 @@ function tab(p, noHash) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
   document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
   if (!noHash) history.replaceState(null, '', '#' + p);
-  window.scrollTo(0, 0);
+  if ($('main')) $('main').scrollTop = 0;
   if (p === 'stats') renderStats();
 }
 function renderTop() {
@@ -716,7 +718,7 @@ async function connect() {
 }
 
 /* ======================= start ======================= */
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
