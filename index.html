@@ -181,7 +181,24 @@ svg .tip{transition:transform 1.1s cubic-bezier(.25,.9,.25,1)}
 .leg .lv small{font-size:13px;color:var(--muted);font-weight:600}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
 .quick button{border:1px solid var(--border);background:var(--surf);border-radius:16px;padding:10px 2px;font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--text)}
-.quick button span{font-size:22px}
+.quick button span{font-size:22px;height:26px;display:flex;align-items:center}
+.quick button{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform .18s cubic-bezier(.3,1.4,.5,1)}
+.quick button::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--teal);transform:scaleX(0);transform-origin:left;opacity:.9}
+.quick button.press{transform:scale(.93)}
+.quick button.press::after{transform:scaleX(1);transition:transform .42s linear}
+.qhint{font-size:10.5px;color:var(--muted);text-align:center;margin:-4px 0 6px;opacity:.7}
+.hold{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:cfade .2s ease}
+.hold.out{opacity:0;transition:opacity .18s}
+.hold .pan{position:absolute;left:12px;right:12px;background:var(--surf);border:1px solid var(--border);border-radius:22px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);animation:zin .38s cubic-bezier(.3,1.35,.5,1) both}
+.hold.out .pan{transform:scale(.85);transition:transform .18s}
+.hold .ttl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin:2px 4px 10px;display:flex;justify-content:space-between;gap:8px}
+.hold .ttl span{text-transform:none;letter-spacing:0;font-weight:600}
+.hold .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hold .opts.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hold .opt{border:1px solid var(--border);background:var(--surf2);border-radius:16px;padding:14px 6px;font-weight:800;font-size:14px;text-align:center;color:var(--text);transition:transform .15s,background .15s}
+.hold .opt small{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-top:2px}
+.hold .opt.hot{transform:scale(1.06);background:var(--head);border-color:var(--teal)}
+@keyframes zin{0%{opacity:0;transform:scale(.45)}100%{opacity:1;transform:none}}
 .wkr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .wkr button{border:0;background:transparent;padding:4px 0;border-radius:12px;color:var(--muted);font-size:11px;font-weight:700}
 .wkr button.sel{background:var(--head);color:#fff}
@@ -609,10 +626,11 @@ function renderToday() {
     '<div class="muted mt" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + (cur === todayKey() ? "Today" : label(cur)) + ' · <b style="color:var(--text)">' + esc(sessName) + '</b></span><span>Score <b style="color:var(--yel)">' + (s == null ? '–' : s) + '/8</b></span></div></div>' +
     (st.length ? '<div class="streak">' + st.map(x => '<div>' + x[0] + ' <span style="color:var(--yel)">' + x[1] + '-day streak</span></div>').join('') + '</div>' : '') +
     '<div class="quick">' +
-      '<button onclick="RB.water(.25)"><span>💧</span>+250 ml</button>' +
-      '<button onclick="RB.water(.5)"><span>🥤</span>+500 ml</button>' +
-      '<button onclick="RB.camera()"><span>📷</span>Scan meal</button>' +
-      (gymDay && !r.gym ? '<button onclick="RB.tab(\'train\')"><span>🏋️</span>Workout</button>' : '<button onclick="RB.tab(\'food\')"><span>🍗</span>Food</button>') + '</div>' +
+      '<button data-q="water"><span>💧</span>+250 ml</button>' +
+      '<button data-q="scan"><span>📷</span>Scan meal</button>' +
+      '<button data-q="train"><span>' + (r.gym ? '✅' : '🏋️') + '</span>' + (r.gym ? 'Gym done' : gymDay ? 'Workout' : 'Train') + '</button>' +
+      '<button data-q="health" id="qHealth"><span>' + (healthBusy ? '<i class="spin" style="width:20px;height:20px;border-width:2.5px"></i>' : '🔄') + '</span>Sync Health</button></div>' +
+    '<div class="qhint">Hold a button for more</div>' +
     '<div class="card"><h3>This week</h3><div class="wkr">' + wk + '</div></div>' +
     '<div class="minis">' +
       '<div><b style="color:' + (kOk ? 'var(--grn)' : 'var(--yel)') + '">' + fmt(t.kcal) + '</b><small>kcal / ' + fmt(T.kcal) + '</small></div>' +
@@ -756,6 +774,83 @@ function stepW(x) { const i = $('wIn'); i.value = (Math.round((Number(i.value ||
 function saveDay(f) {
   if (f.weight !== undefined && (!f.weight || f.weight < 40 || f.weight > 150)) { toast('Check the weight', true); return; }
   queue({ action: 'saveDay', fields: f }); toast(f.weight !== undefined ? 'Weight saved ✓' : 'Saved ✓');
+}
+/* ---------- quick buttons: tap = main action, hold = zoom-in menu ---------- */
+let healthBusy = false;
+function quickMenus(k) {
+  const r = dayRow(cur) || {}, gymDay = /Push|Pull|Legs|Upper/.test(r.planned || '');
+  const M = {
+    water: { tap: () => water(.25), title: 'Add water', four: true, opts: [['100 ml', '', () => water(.1)], ['150 ml', '', () => water(.15)], ['500 ml', '', () => water(.5)], ['750 ml', '', () => water(.75)]] },
+    scan: { tap: camera, title: 'Food', opts: [['📷 Camera', 'scan a plate', camera], ['🖼️ Photos', 'scan a saved photo', library], ['🍗 Food log', 'search and add', () => tab('food')], ['📊 Stats', 'protein trend', () => tab('stats')]] },
+    train: { tap: () => tab('train'), title: gymDay ? 'Gym day · ' + esc(r.planned) : 'Training', opts: [
+      [r.gym ? '↩️ Undo gym' : '✅ Gym done', 'closes Train ring', () => saveDay({ gym: !r.gym })],
+      [r.abs ? '↩️ Undo abs' : '🔥 Abs done', '', () => saveDay({ abs: !r.abs })],
+      ['⏱️ Rest 90 s', 'timer', () => startRest(90, 'Rest')], ['🏋️ Log sets', 'open Train', () => tab('train')]] },
+    health: { tap: () => syncHealth(2), title: 'Google Health <span>last pulled ' + esc(D.lastSync || '–') + '</span>', opts: [
+      ['🔄 Sync now', 'yesterday + today', () => syncHealth(2)], ['📅 Last 7 days', 'fix missing days', () => syncHealth(7)],
+      ['⇅ App only', 'send my logs', () => sync(true)], ['ℹ️ Status', String(D.syncStatus || 'OK').slice(0, 26), syncInfo]] }
+  };
+  return M[k];
+}
+let holdT = null, holdBtn = null, held = false, sx = 0, sy = 0;
+function holdStart(e) {
+  const b = e.target.closest('.quick button'); if (!b) return;
+  holdBtn = b; held = false; sx = e.clientX; sy = e.clientY;
+  b.classList.add('press');
+  try { b.setPointerCapture(e.pointerId); } catch (err) {}
+  holdT = setTimeout(() => { held = true; b.classList.remove('press'); openHold(b); }, 420);
+}
+function holdMove(e) {
+  if (!holdBtn) return;
+  if (!held) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 12) holdCancel(); return; }
+  const o = document.elementFromPoint(e.clientX, e.clientY), opt = o && o.closest('.hold .opt');
+  document.querySelectorAll('.hold .opt').forEach(x => x.classList.toggle('hot', x === opt));
+}
+function holdEnd(e) {
+  if (!holdBtn) return;
+  const b = holdBtn; clearTimeout(holdT); b.classList.remove('press'); holdBtn = null;
+  if (!held) { const m = quickMenus(b.dataset.q); m && m.tap(); return; }
+  const hot = document.querySelector('.hold .opt.hot');
+  if (hot) hot.click();           // slide-and-release picks the option
+}
+function holdCancel() { clearTimeout(holdT); if (holdBtn) holdBtn.classList.remove('press'); holdBtn = null; held = false; }
+function openHold(b) {
+  const m = quickMenus(b.dataset.q); if (!m) return;
+  if (!b.isConnected) b = document.querySelector('#p-today .quick button[data-q="' + b.dataset.q + '"]') || b;   // the page may have re-rendered during the hold
+  const box = b.getBoundingClientRect();
+  const o = document.createElement('div'); o.className = 'hold';
+  o.innerHTML = '<div class="pan"><div class="ttl">' + m.title + '</div><div class="opts' + (m.four ? ' four' : '') + '">' +
+    m.opts.map((x, i) => '<button class="opt" data-i="' + i + '">' + x[0] + (x[1] ? '<small>' + esc(x[1]) + '</small>' : '') + '</button>').join('') + '</div></div>';
+  document.body.appendChild(o);
+  const pan = o.querySelector('.pan'), h = pan.offsetHeight, above = box.top - h - 12;
+  pan.style.top = (above > 70 ? above : box.bottom + 12) + 'px';
+  pan.style.transformOrigin = (box.left + box.width / 2 - 12) + 'px ' + (above > 70 ? h : 0) + 'px';
+  const close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 190); };
+  const t0 = Date.now();
+  o.addEventListener('click', ev => {
+    const opt = ev.target.closest('.opt');
+    if (opt) { close(); m.opts[+opt.dataset.i][2](); return; }
+    if (Date.now() - t0 > 350 && !ev.target.closest('.pan')) close();
+  });
+}
+async function syncHealth(days) {
+  if (healthBusy) { toast('Already syncing…'); return; }
+  if (!navigator.onLine) { toast('Offline. Try again when connected.', true); return; }
+  healthBusy = true; renderToday();
+  toast('Asking Google Health for new data…');
+  try {
+    if (Q.length) await sync();
+    const j = await api({ action: 'syncNow', days: days }, 170000);
+    const run = j.syncRun || {};
+    delete j.ok; delete j.syncRun;
+    if (!j.days) throw new Error('Update Code.gs (2026-11-28c) to use Sync Health');
+    D = j; Q.forEach(applyLocal); persist();
+    healthBusy = false; render();
+    toast(run.skipped ? 'A sync was already running. Data refreshed.' : 'Google Health synced ✓ · ' + (run.secs || '?') + ' s');
+  } catch (e) {
+    healthBusy = false; renderToday();
+    toast(e && e.name === 'AbortError' ? 'Google Health is slow. It keeps going in the background.' : String(e.message || e).replace(/^Unknown action.*/i, 'Update Code.gs to use Sync Health'), true);
+  }
 }
 function water(l) { queue({ action: 'addWater', litres: l, cid: uid() }); toast('+' + (l * 1000) + ' ml 💧'); }
 
@@ -1120,7 +1215,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
@@ -1132,8 +1227,16 @@ function start() {
 window.RB = { tab, go, shift, today: todayKey, toggle, stepW, saveDay, water, fq: v => { foodQuery = v; renderFoodList(); }, fc: c => { foodCat = c; renderFood(); },
   pickFood, setQ, qStep, qPrev, addPicked, addCustom, delFood, doDel: id => { queue({ action: 'deleteFood', cid: id }); toast('Removed'); },
   camera, library, runScan, scanTog, scanQ, scanAdd, pickSession, draftSet, copyLast, saveWorkout, sr: n => { statRange = n; renderStats(); }, sl: n => { statLift = n; renderStats(); },
-  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render() };
+  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth };
 
+(function () {
+  const pt = document;
+  pt.addEventListener('pointerdown', holdStart);
+  pt.addEventListener('pointermove', holdMove);
+  pt.addEventListener('pointerup', holdEnd);
+  pt.addEventListener('pointercancel', holdCancel);
+  pt.addEventListener('contextmenu', e => { if (e.target.closest('.quick')) e.preventDefault(); });
+})();
 $('camIn').addEventListener('change', onPhoto); $('libIn').addEventListener('change', onPhoto);
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 window.addEventListener('online', () => { syncErr = ''; scheduleSync(300); });
