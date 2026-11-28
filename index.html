@@ -159,7 +159,17 @@ nav button.on{color:var(--teal)}
 /* ---- v2: rings ---- */
 .hero2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
 .rings{width:172px;height:172px;flex:none;cursor:pointer}
-.rings circle.arc{transition:stroke-dashoffset 1.1s cubic-bezier(.2,.8,.2,1)}
+.rings svg,.cele .big svg{overflow:visible}
+svg circle.arc{transition:stroke-dashoffset 1.1s cubic-bezier(.25,.9,.25,1),opacity .3s}
+.rings{border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.035) 0,transparent 68%)}
+svg .tip{transition:transform 1.1s cubic-bezier(.25,.9,.25,1)}
+.rings.nudge svg{animation:rSlide .7s cubic-bezier(.3,1.45,.5,1) both}
+.rings.nudge .rg{animation:rWob .95s cubic-bezier(.3,1.7,.45,1) both;animation-delay:calc(var(--i) * 70ms)}
+.hero2.nudge .leg>div{animation:lIn .55s cubic-bezier(.3,1.3,.5,1) both}
+.hero2.nudge .leg>div:nth-child(2){animation-delay:.06s}.hero2.nudge .leg>div:nth-child(3){animation-delay:.12s}
+@keyframes rSlide{0%{transform:translateX(var(--dx)) scale(.97)}100%{transform:none}}
+@keyframes rWob{0%{transform:rotate(var(--wr))}100%{transform:rotate(0)}}
+@keyframes lIn{0%{opacity:.25;transform:translateX(calc(var(--dx) * .7))}100%{opacity:1;transform:none}}
 .leg{display:flex;flex-direction:column;gap:12px}
 .leg .lt{font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}
 .leg .lv{font-size:21px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -181,7 +191,7 @@ nav button.on{color:var(--teal)}
 /* celebration */
 .cele{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 50% 42%,rgba(22,24,34,.96),rgba(0,0,0,.98) 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:cfade .3s ease}
 .cele canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.cele .big{width:min(68vw,300px);height:min(68vw,300px);animation:cpop .9s cubic-bezier(.2,1.4,.3,1) both;filter:drop-shadow(0 0 28px rgba(255,255,255,.12))}
+.cele .big{width:min(68vw,300px);height:min(68vw,300px);animation:cpop .9s cubic-bezier(.2,1.4,.3,1) both}
 .cele h2{margin:22px 0 6px;font-size:30px;line-height:1.1;animation:cup .6s .35s both}
 .cele p{margin:0;color:var(--muted);font-size:15px;animation:cup .6s .5s both}
 .cele .tap{position:absolute;bottom:calc(30px + var(--sb));color:#5b6274;font-size:12px}
@@ -376,12 +386,17 @@ function shell() {
     '<nav>' + NAV.map(n => '<button data-p="' + n[0] + '" onclick="RB.tab(\'' + n[0] + '\')"><svg viewBox="0 0 24 24">' + n[2] + '</svg>' + n[1] + '</button>').join('') + '</nav>';
 }
 function tab(p, noHash) {
+  const prev = tabNow;
   tabNow = p;
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
   document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
   if (!noHash) history.replaceState(null, '', '#' + p);
   if ($('main')) $('main').scrollTop = 0;
   if (p === 'stats') renderStats();
+  if (p === 'today' && prev !== 'today' && D) {
+    const ix = q => NAV.findIndex(n => n[0] === q);
+    ringsEnter(ix(prev) > ix(p) ? -22 : 22);
+  }
 }
 function renderTop() {
   if (!$('top') || !D) return;
@@ -403,7 +418,7 @@ function render() {
   renderTop(); renderToday(); renderFood(); renderTrain(); renderGoals();
   if (tabNow === 'stats') renderStats();
 }
-function go(k) { if (!k) return; cur = clampDate(k); render(); }
+function go(k) { if (!k) return; const n = clampDate(k); nudgeDx = n < cur ? -22 : n > cur ? 22 : 0; cur = n; render(); }
 function shift(n) { const k = addDays(cur, n); if (k < D.first || k > D.last) { toast('Outside the 100 days', true); return; } go(k); }
 
 /* ======================= TODAY ======================= */
@@ -449,26 +464,69 @@ function ringsFor(k) {
   ];
 }
 let ringUid = 0;
-function ringsSVG(rs, size, sw, gap, animate) {
-  const id = 'r' + (ringUid++), c = size / 2;
+/* from: false = draw at final value, true = grow from zero, array = grow from these earlier values */
+function ringsSVG(rs, size, sw, gap, from) {
+  const id = 'r' + (ringUid++), c = size / 2, big = size >= 100;
   let defs = '', g = '';
   rs.forEach((x, i) => {
     const R = RC[x.key], r = c - sw / 2 - i * (sw + gap), C = 2 * Math.PI * r, p = Math.max(0, x.p || 0);
-    defs += '<linearGradient id="' + id + i + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + R.c1 + '"/><stop offset="1" stop-color="' + R.c2 + '"/></linearGradient>';
+    const f0 = from === true ? 0 : Array.isArray(from) ? Math.max(0, from[i] || 0) : p;
+    const org = 'transform-origin:' + c + 'px ' + c + 'px;transform-box:view-box';
+    defs += '<linearGradient id="' + id + i + '" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + size + '" y2="' + size + '"><stop offset="0" stop-color="' + R.c1 + '"/><stop offset="1" stop-color="' + R.c2 + '"/></linearGradient>';
+    if (big) defs += '<filter id="' + id + 's' + i + '" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="0" stdDeviation="' + (sw / 4) + '" flood-color="' + R.c1 + '" flood-opacity=".45"/><feDropShadow dx="0" dy="' + (sw / 14) + '" stdDeviation="' + (sw / 12) + '" flood-color="#000" flood-opacity=".7"/></filter>';
+    g += '<g class="rg" style="--i:' + i + ';' + org + '">';
     g += '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="' + R.dim + '" stroke-width="' + sw + '"/>';
-    const first = Math.min(p, 1), off = C * (1 - first);
-    g += '<circle class="arc" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="url(#' + id + i + ')" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (animate ? C : off) + '" data-off="' + off + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>';
-    if (p > 1) {
-      const off2 = C * (1 - Math.min(p - 1, 0.999));
-      g += '<circle class="arc" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="' + R.c2 + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (animate ? C : off2) + '" data-off="' + off2 + '" transform="rotate(-90 ' + c + ' ' + c + ')" style="filter:drop-shadow(0 0 3px rgba(0,0,0,.9))"/>';
+    if (big) g += '<circle cx="' + c + '" cy="' + c + '" r="' + (r - sw / 2 + 0.75) + '" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1.5"/><circle cx="' + c + '" cy="' + c + '" r="' + (r + sw / 2 - 0.75) + '" fill="none" stroke="#fff" stroke-opacity=".05" stroke-width="1.5"/>';
+    const fl = big ? ' filter="url(#' + id + 's' + i + ')"' : '';
+    if (p > 0.004 || f0 > 0.004) {
+      const off = C * (1 - Math.min(p, 1)), offF = C * (1 - Math.min(f0, 1));
+      g += '<circle class="arc" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="url(#' + id + i + ')" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + offF + '" data-off="' + off + '" transform="rotate(-90 ' + c + ' ' + c + ')"' + fl + '/>';
     }
+    if (p > 1 || f0 > 1) {
+      const off2 = C * (1 - Math.min(Math.max(p - 1, 0), 0.999)), off2F = C * (1 - Math.min(Math.max(f0 - 1, 0), 0.999));
+      g += '<circle class="arc" cx="' + c + '" cy="' + c + '" r="' + r + '" fill="none" stroke="' + R.c2 + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + off2F + '" data-off="' + off2 + '" style="opacity:' + (f0 > 1 ? 1 : 0) + '" data-op="' + (p > 1 ? 1 : 0) + '" transform="rotate(-90 ' + c + ' ' + c + ')"/>';
+    }
+    if (big && size < 250 && (p > 0.04 || f0 > 0.04)) {
+      /* the tip of the ring casts a shadow forward onto itself, like Apple's */
+      defs += '<filter id="' + id + 't' + i + '" x="-150%" y="-150%" width="400%" height="400%"><feDropShadow dx="' + (sw / 6) + '" dy="0" stdDeviation="' + (sw / 7) + '" flood-color="#000" flood-opacity=".8"/></filter>';
+      const deg = a => Math.min(a, 1.999) * 360;
+      g += '<g class="tip" style="' + org + ';transform:rotate(' + deg(f0) + 'deg)" data-rot="' + deg(p) + '"><circle cx="' + c + '" cy="' + (c - r) + '" r="' + (sw / 2 - 0.3) + '" fill="' + tipColor(R, c, r, size, Math.min(p, 1.999)) + '" filter="url(#' + id + 't' + i + ')"/></g>';
+    }
+    g += '</g>';
   });
   return '<svg viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><defs>' + defs + '</defs>' + g + '</svg>';
 }
+function tipColor(R, c, r, size, p) {
+  const th = (p % 1 || (p >= 1 ? 1 : 0)) * 2 * Math.PI, x = c + r * Math.sin(th), y = c - r * Math.cos(th);
+  const t = Math.max(0, Math.min(1, (x + y) / (2 * size)));
+  const h = q => [1, 3, 5].map(j => parseInt(q.substr(j, 2), 16)), A = h(R.c1), B = h(R.c2);
+  return 'rgb(' + A.map((v, j) => Math.round(v + (B[j] - v) * t)).join(',') + ')';
+}
 function animateRings(root) {
+  if (!root) return;
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    (root || document).querySelectorAll('circle.arc[data-off]').forEach(c => { c.style.strokeDashoffset = c.dataset.off; });
+    root.querySelectorAll('circle.arc[data-off]').forEach(c => { c.style.strokeDashoffset = c.dataset.off; if (c.dataset.op != null) c.style.opacity = c.dataset.op; });
+    root.querySelectorAll('.tip[data-rot]').forEach(t => { t.style.transform = 'rotate(' + t.dataset.rot + 'deg)'; });
   }));
+}
+/* remember what the rings last showed, so they move from there instead of from zero */
+function shownGet(k) { const m = LS.get('rb_rshow', {}); return m[k] || RB._lastShown || true; }
+function shownSet(k, ps) {
+  const m = LS.get('rb_rshow', {}); m[k] = ps; RB._lastShown = ps;
+  const ks = Object.keys(m).sort(); while (ks.length > 14) delete m[ks.shift()];
+  LS.set('rb_rshow', m);
+}
+let nudgeDx = 0;
+function ringsEnter(dx) {
+  const box = document.querySelector('#p-today .rings'); if (!box) return;
+  animateRings(box);
+  const rs = ringsFor(cur); if (rs) shownSet(cur, rs.map(x => +x.p.toFixed(3)));
+  if (!dx || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const hero = box.parentNode;
+  [box, hero].forEach(e => e.classList.remove('nudge'));
+  hero.style.setProperty('--dx', dx + 'px'); hero.style.setProperty('--wr', (dx < 0 ? -10 : 10) + 'deg');
+  void hero.offsetWidth;
+  [box, hero].forEach(e => e.classList.add('nudge'));
 }
 function closed(k, key) { const rs = ringsFor(k); if (!rs) return false; return key === 'all' ? rs.every(x => x.p >= 1) : rs.find(x => x.key === key).p >= 1; }
 function streak(key) {
@@ -495,7 +553,7 @@ function renderToday() {
   const st = [['all', '🏆 Perfect days'], ['protein', '🍗 Protein'], ['train', '💪 Train'], ['water', '💧 Water']].map(x => [x[1], streak(x[0])]).filter(x => x[1] > 0);
   const sessName = rest ? 'Rest day' : r.planned.replace(' + badminton', '');
   el.innerHTML =
-    '<div class="card"><div class="hero2"><div class="rings" onclick="RB.replay()">' + ringsSVG(rs, 172, 20, 3, true) + '</div><div class="leg">' +
+    '<div class="card"><div class="hero2"><div class="rings" onclick="RB.replay()">' + ringsSVG(rs, 172, 20, 3, shownGet(cur)) + '</div><div class="leg">' +
       rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.key === 'train' && x.rest ? 'Move' : RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
     '</div></div>' +
     '<div class="muted mt" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + (cur === todayKey() ? "Today" : label(cur)) + ' · <b style="color:#fff">' + esc(sessName) + '</b></span><span>Score <b style="color:var(--yel)">' + (s == null ? '–' : s) + '/8</b></span></div></div>' +
@@ -525,7 +583,8 @@ function renderToday() {
       '<div class="muted mt">Fitbit sync: ' + esc(D.lastSync || '–') + (D.syncStatus && D.syncStatus !== 'OK' ? ' · ' + esc(D.syncStatus).slice(0, 60) : '') + '</div></div>' +
     '<div class="card"><h3>📝 Note</h3><textarea class="f" id="noteIn" rows="2" placeholder="Anything worth remembering">' + esc(r.note) + '</textarea>' +
       '<button class="btn sm mt" onclick="RB.saveDay({note:document.getElementById(\'noteIn\').value})">Save note</button></div>';
-  animateRings(el.querySelector('.rings'));
+  if (tabNow === 'today') { ringsEnter(nudgeDx); }
+  nudgeDx = 0;
   setTimeout(checkCelebrate, 1200);
 }
 
@@ -553,7 +612,7 @@ function celebrate(kind, rs) {
   const o = document.createElement('div'); o.className = 'cele';
   o.innerHTML = '<canvas></canvas><div class="big"><div class="spin3">' + ringsSVG(show, 300, all ? 34 : 46, 6, true) + '</div></div><h2 style="color:' + (all ? '#fff' : RC[kind].c1) + '">' + title + '</h2><p>' + esc(sub) + '</p><div class="tap">Tap to continue</div>';
   document.body.appendChild(o);
-  animateRings(o);
+  animateRings(o.querySelector('.big'));
   const close = () => { o.style.transition = 'opacity .25s'; o.style.opacity = 0; setTimeout(() => o.remove(), 260); };
   o.addEventListener('click', close);
   setTimeout(close, all ? 5200 : 3800);
@@ -945,7 +1004,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.0.0';
+const VERSION = '2.1.2';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
