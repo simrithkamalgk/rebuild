@@ -16,8 +16,11 @@
 <script>
 function applyTheme(){var m='dark';try{m=localStorage.getItem('rb_theme')||'dark'}catch(e){}
 var t=m==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):m;
-document.documentElement.dataset.theme=t;var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=t==='light'?'#F2F2F7':'#000000';}
-applyTheme();try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){applyTheme();window.RB&&RB.rerender&&RB.rerender()})}catch(e){}
+var bg=t==='light'?'#F2F2F7':'#000000';document.documentElement.dataset.theme=t;
+/* iOS 26 paints the status-bar strip from the page background (theme-color is ignored there), so set it directly too */
+document.documentElement.style.backgroundColor=bg;if(document.body)document.body.style.backgroundColor=bg;
+var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=bg;}
+applyTheme();document.addEventListener('DOMContentLoaded',applyTheme);try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){applyTheme();window.RB&&RB.rerender&&RB.rerender()})}catch(e){}
 </script>
 <style>
 :root{
@@ -1438,8 +1441,11 @@ async function saveCfg() {
   cfg = { url: u, key: k }; LS.set('rb_cfg', cfg); closeSheet(); sync(true);
 }
 function setTheme(m) {
+  const before = document.documentElement.dataset.theme;
   try { localStorage.setItem('rb_theme', m); } catch (e) {}
   applyTheme(); moveInd();
+  // a home-screen app only repaints the status-bar strip on a fresh load, so reload once when the look actually changes
+  if (navigator.standalone && before !== document.documentElement.dataset.theme) { toast('Applying ' + document.documentElement.dataset.theme + ' mode…'); setTimeout(() => location.reload(), 350); return; }
   document.querySelectorAll('#segT button').forEach((b, i) => b.classList.toggle('on', ['dark', 'light', 'auto'][i] === m));
   render();
 }
@@ -1467,7 +1473,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
