@@ -98,6 +98,16 @@ select.f{appearance:none;-webkit-appearance:none}
 .it .k{font-weight:800;color:var(--org);font-size:14px;text-align:right;white-space:nowrap}
 .it .k small{display:block;color:var(--grn);font-weight:600;font-size:11px}
 .add{width:38px;height:38px;border-radius:11px;border:0;background:var(--head);color:var(--teal);font-size:21px;font-weight:800;flex:none}
+.meal{margin-top:12px}.meal:first-child{margin-top:0}
+.meal .mh{display:flex;align-items:center;gap:8px;padding:4px 0}
+.meal .mh b{font-size:14.5px}.meal .mh span{flex:1;text-align:right;font-size:12px;color:var(--muted)}
+.meal .mh button{border:1px solid var(--border);background:var(--surf2);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--teal)}
+.meal .list .it{cursor:pointer}.meal .list .it:active{opacity:.6}
+.chev{color:var(--muted);font-size:20px;line-height:1;margin-left:2px}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px}
+.wchips button{border:1px solid var(--border);background:var(--surf2);border-radius:12px;padding:5px 9px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;align-items:center}
+.wchips button b{color:#38BDF8;font-size:13px}
+.seg.seg4{grid-template-columns:repeat(2,1fr)}
 .del{width:34px;height:34px;border-radius:10px;border:0;background:transparent;color:var(--red);font-size:17px;flex:none}
 .macro{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
 .macro div{background:var(--surf2);border-radius:12px;padding:8px 2px}
@@ -149,6 +159,7 @@ nav button.on svg{stroke:var(--teal)}
 @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .toast{position:fixed;left:50%;bottom:calc(var(--dockB) + 82px);transform:translateX(-50%) translateY(16px);opacity:0;background:var(--grn);color:#02150d;font-weight:800;padding:12px 18px;border-radius:14px;transition:.22s;z-index:40;max-width:90%;text-align:center;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.top{bottom:auto;top:calc(var(--st) + 10px);z-index:45}
 .toast.err{background:var(--red);color:#2a0606}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:30;display:none;align-items:flex-end}
 .sheet.on{display:flex}
@@ -219,7 +230,7 @@ svg .tip{transition:transform 1.1s cubic-bezier(.25,.9,.25,1)}
 .minis small{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 /* celebration */
 .cele{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 50% 42%,rgba(22,24,34,.96),rgba(0,0,0,.98) 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;animation:cfade .3s ease}
-.cele canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cele>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .cele .big{width:min(68vw,300px);height:min(68vw,300px);animation:cpop .9s cubic-bezier(.2,1.4,.3,1) both}
 .cele h2{margin:22px 0 6px;font-size:30px;line-height:1.1;animation:cup .6s .35s both}
 .cele p{margin:0;color:var(--muted);font-size:15px;animation:cup .6s .5s both}
@@ -332,9 +343,11 @@ const addDays = (k, n) => { const d = parseK(k); d.setDate(d.getDate() + n); ret
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const label = k => { const d = parseK(k); return WD[d.getDay()] + ', ' + d.getDate() + ' ' + MO[d.getMonth()]; };
+const MEALS = [['Breakfast', '🌅'], ['Lunch', '🍛'], ['Snacks', '🍌'], ['Dinner', '🌙']];
+const mealOf = hm => { const h = Number(String(hm || '').split(':')[0]); return isNaN(h) ? 'Snacks' : h < 11 ? 'Breakfast' : h < 16 ? 'Lunch' : h < 19 ? 'Snacks' : 'Dinner'; };
 const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
-function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, 2300); }
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; const up = $('sheet') && $('sheet').classList.contains('on') ? ' top' : ''; t.className = 'toast show' + (err ? ' err' : '') + up; clearTimeout(t._h); t._h = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, 2300); }
 function persist() { LS.set('rb_data', D); LS.set('rb_q', Q); }
 
 /* ======================= derived data ======================= */
@@ -370,9 +383,19 @@ function plannedSession(r) { const m = (r && r.planned || '').match(/Push|Pull|L
 function applyLocal(op) {
   const r = dayRow(op.date);
   if (op.action === 'saveDay' && r) Object.assign(r, op.fields);
-  if (op.action === 'addFood') { const it = op.item, q = n0(it.qty) || 1; D.food.push({ date: op.date, time: it.time, item: it.item, qty: q, kcal: n0(it.kcal) * q, protein: n0(it.protein) * q, carbs: n0(it.carbs) * q, fat: n0(it.fat) * q, water: 0, source: it.source || 'App', id: op.cid, pending: true }); }
+  if (op.action === 'addFood') { const it = op.item, q = n0(it.qty) || 1; D.food.push({ date: op.date, time: it.time, meal: it.meal || mealOf(it.time), item: it.item, qty: q, kcal: n0(it.kcal) * q, protein: n0(it.protein) * q, carbs: n0(it.carbs) * q, fat: n0(it.fat) * q, water: 0, source: it.source || 'App', id: op.cid, pending: true }); }
   if (op.action === 'addWater') D.food.push({ date: op.date, time: nowHM(), item: 'Water', qty: null, kcal: 0, protein: 0, carbs: 0, fat: 0, water: op.litres, source: 'App', id: op.cid, pending: true });
   if (op.action === 'deleteFood') D.food = D.food.filter(f => f.id !== op.cid);
+  if (op.action === 'editFood') {
+    const f = D.food.find(x => x.id === op.cid);
+    if (f) {
+      if (f.item === 'Water') { if (op.litres != null) f.water = op.litres; }
+      else {
+        if (op.qty != null) { const k = op.qty / (n0(f.qty) || 1); ['kcal', 'protein', 'carbs', 'fat'].forEach(m => f[m] = Math.round(n0(f[m]) * k * 10) / 10); f.qty = op.qty; }
+        if (op.meal) f.meal = op.meal;
+      }
+    }
+  }
   if (op.action === 'saveWorkout') {
     op.rows.forEach(x => D.workouts.push({ date: op.date, name: x.name, sets: x.sets.filter(s => s), pending: true }));
     if (r) { if (op.rows.some(x => !absSet()[x.name])) r.gym = true; if (op.rows.some(x => absSet()[x.name])) r.abs = true; }
@@ -522,6 +545,12 @@ const RC = {
   water:   { name: 'Water',   c1: '#0082DB', c2: '#5CF7DB' }
 };
 const KEYS = ['protein', 'train', 'water'];
+/* total weight moved: kg × reps over every set (bodyweight and timed sets are skipped) */
+function setVol(s) { const m = String(s).replace(/\s/g, '').match(/^(\d+(?:\.\d+)?)[x×*](\d+)$/i); return m ? Number(m[1]) * Number(m[2]) : 0; }
+function dayVolume(k) {
+  const ab = absSet();
+  return Math.round(D.workouts.filter(w => w.date === k && !ab[w.name]).reduce((a, w) => a + (w.vol != null ? n0(w.vol) : (w.sets || []).reduce((b, s) => b + setVol(s), 0)), 0));
+}
 function ringsFor(k) {
   const r = dayRow(k); if (!r || !D) return null;
   const T = D.targets, t = totals(k);
@@ -532,7 +561,9 @@ function ringsFor(k) {
     const planned = D.plan.filter(p => p.session === sess).length || 5;
     const done = D.workouts.filter(w => w.date === k && !absSet()[w.name]).length;
     tp = r.gym ? 1 : Math.min(0.97, Math.max(done / planned, n0(r.exMin) / 50));
-    tv = r.gym ? 'Done' : done ? done + '/' + planned : '0/' + planned; tg = ''; tu = r.gym ? '' : 'exercises';
+    const vol = dayVolume(k);
+    if (r.gym) { tv = vol ? tw('ring-train', vol, 0) : '✓'; tg = ''; tu = vol ? 'kg lifted' : 'session done'; }
+    else { tv = done + '/' + planned; tg = ''; tu = 'exercises' + (vol ? ' · ' + fmt(vol) + ' kg' : ''); }
   } else {
     const goal = 8000; tp = n0(r.steps) / goal; tv = tw('ring-move', r.steps, 0); tg = '/' + fmt(goal); tu = 'steps';
   }
@@ -628,15 +659,9 @@ function ringsEnter(dx) {
   const cv = document.querySelector('#p-today canvas.ringcv'); if (!cv) return;
   const rs = ringsFor(cur); if (!rs) return;
   const to = rs.map(x => +x.p.toFixed(3));
-  animRings(cv, KEYS, cv._ps || to, to, Object.assign({ dur: nudgeDate ? 900 : 1300 }, MAIN), dx && !nudgeDate ? (dx < 0 ? -1 : 1) : 0);
+  animRings(cv, KEYS, cv._ps || to, to, Object.assign({ dur: nudgeDate ? 900 : 1300 }, MAIN), 0);
   nudgeDate = false;
   shownSet(cur, to);
-  if (!dx || reduceMo()) return;
-  const box = cv.parentNode, hero = box.parentNode;
-  [box, hero].forEach(e => e.classList.remove('nudge'));
-  hero.style.setProperty('--dx', dx + 'px');
-  void hero.offsetWidth;
-  [box, hero].forEach(e => e.classList.add('nudge'));
 }
 function closed(k, key) { const rs = ringsFor(k); if (!rs) return false; return key === 'all' ? rs.every(x => x.p >= 1) : rs.find(x => x.key === key).p >= 1; }
 function streak(key) {
@@ -666,7 +691,7 @@ function renderToday() {
   el.querySelectorAll('canvas.mr').forEach(c => { if (c.dataset.k) oldMini[c.dataset.k] = c; });
   el.innerHTML =
     '<div class="card"><div class="hero2"><div class="rings" onclick="RB.replay()">' + '<canvas class="ringcv"></canvas>' + '</div><div class="leg">' +
-      rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.key === 'train' && x.rest ? 'Move' : RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
+      rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.key === 'train' && x.rest ? 'Move' : x.key === 'train' && dayRow(cur).gym ? 'Trained' : RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
     '</div></div>' +
     '<div class="muted mt" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + (cur === todayKey() ? "Today" : label(cur)) + ' · <b style="color:var(--text)">' + esc(sessName) + '</b></span><span>Score <b style="color:var(--yel)">' + (s == null ? '–' : s) + '/8</b></span></div></div>' +
     (st.length ? '<div class="streak">' + st.map(x => '<div>' + x[0] + ' <span style="color:var(--yel)">' + x[1] + '-day streak</span></div>').join('') + '</div>' : '') +
@@ -677,6 +702,7 @@ function renderToday() {
       '<button data-q="health" id="qHealth"><span>' + (healthBusy ? '<i class="spin" style="width:20px;height:20px;border-width:2.5px"></i>' : '🔄') + '</span>Sync Health</button></div>' +
     '<div class="qhint">Hold a button for more</div>' +
     '<div class="card"><h3>This week</h3><div class="wkr">' + wk + '</div></div>' +
+    '<div class="card"><h3>' + (cur === todayKey() ? "Today's" : label(cur)) + ' diary <span style="letter-spacing:0">tap an item to edit</span></h3>' + diaryHTML(cur) + '</div>' +
     '<div class="minis">' +
       '<div><b style="color:' + (kOk ? 'var(--grn)' : 'var(--yel)') + '">' + tw('m-kcal', t.kcal, 0) + '</b><small>kcal / ' + fmt(T.kcal) + '</small></div>' +
       '<div><b style="color:var(--pur)">' + tw('m-sleep', r.sleep, 1) + '</b><small>sleep h</small></div>' +
@@ -727,7 +753,7 @@ function celebrate(kind, rs) {
   const stk = streak(kind);
   if (kind === 'all') { portal(rs, 'All three rings closed' + (stk > 1 ? ' · ' + stk + ' perfect days in a row' : '')); return; }
   const x = rs.find(y => y.key === kind);
-  const sub = (x.v + ' ' + (x.g || '') + ' ' + (x.u || '')).replace(/\s+/g, ' ') + (stk > 1 ? ' · ' + stk + '-day streak' : '');
+  const sub = (String(x.v).replace(/<[^>]+>/g, '') + ' ' + (x.g || '') + ' ' + (x.u || '')).replace(/\s+/g, ' ') + (stk > 1 ? ' · ' + stk + '-day streak' : '');
   const o = document.createElement('div'); o.className = 'cele';
   const sz = Math.min(innerWidth * .68, 300);
   o.innerHTML = '<canvas></canvas><div class="big"><div class="spin3"><canvas class="bc"></canvas></div></div><h2 style="color:' + RC[kind].c2 + '">' + RC[kind].name + ' ring closed!</h2><p>' + esc(sub) + '</p><div class="tap">Tap to continue</div>';
@@ -919,6 +945,63 @@ function recents() {
   }
   return out;
 }
+/* ---------- day diary: what you had, by meal, editable ---------- */
+function diaryHTML(k) {
+  const items = D.food.filter(f => f.date === k && f.item !== 'Water');
+  const water = D.food.filter(f => f.date === k && f.item === 'Water').sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  const h = (D.health && D.health[k]) || {};
+  const row = f => '<div class="it" onclick="RB.editEntry(\'' + esc(f.id) + '\')"><div class="nm"><b>' + esc(f.item) + (f.qty && f.qty != 1 ? ' × ' + f.qty : '') + (f.pending ? ' <span style="color:var(--yel)">•</span>' : '') + '</b><small>' + esc(f.time) + ' · ' + (Math.round(f.protein * 10) / 10) + ' g P · ' + Math.round(f.carbs) + ' C · ' + Math.round(f.fat) + ' F' + (f.source === 'Scan' ? ' · 📷' : '') + '</small></div><div class="k">' + fmt(f.kcal) + '</div><span class="chev">›</span></div>';
+  let out = '';
+  MEALS.forEach(m => {
+    const list = items.filter(f => (f.meal || mealOf(f.time)) === m[0]).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    const kc = list.reduce((a, f) => a + f.kcal, 0), pr = list.reduce((a, f) => a + f.protein, 0);
+    out += '<div class="meal"><div class="mh"><b>' + m[1] + ' ' + m[0] + '</b><span>' + (list.length ? fmt(kc) + ' kcal · ' + Math.round(pr) + ' g P' : '') + '</span><button onclick="RB.addTo(\'' + m[0] + '\')">+ Add</button></div>' +
+      (list.length ? '<div class="list">' + list.map(row).join('') + '</div>' : '') + '</div>';
+  });
+  if (n0(h.kcal) > 0) out += '<div class="muted mt">+ ' + fmt(h.kcal) + ' kcal · ' + Math.round(n0(h.protein)) + ' g P logged in Google Health (edit it there).</div>';
+  const wt = water.reduce((a, f) => a + f.water, 0) + n0(h.water);
+  out += '<div class="meal"><div class="mh"><b>💧 Water</b><span>' + fmt(wt, 2).replace(/0$/, '') + ' L of ' + D.targets.water + '</span><button onclick="RB.water(.25)">+ 250</button></div>' +
+    (water.length ? '<div class="wchips">' + water.map(f => '<button onclick="RB.editEntry(\'' + esc(f.id) + '\')">' + esc(f.time) + '<b>' + Math.round(f.water * 1000) + ' ml</b></button>').join('') + '</div>' : '') +
+    (n0(h.water) > 0 ? '<div class="muted">Includes ' + fmt(h.water, 2) + ' L from Google Health.</div>' : '') + '</div>';
+  return out;
+}
+function addTo(meal) { RB._meal = { m: meal, t: Date.now() }; tab('food'); toast('Adding to ' + meal); }
+function editEntry(id) {
+  const f = D.food.find(x => x.id === id); if (!f) return;
+  RB._edit = { id: id, q: n0(f.qty) || 1, meal: f.meal || mealOf(f.time), l: f.water };
+  const del = '<button class="btn full mt" style="background:transparent;color:var(--red);border:1px solid var(--red)" onclick="RB.closeSheet();RB.doDel(\'' + esc(id) + '\')">🗑 Delete entry</button>';
+  if (f.item === 'Water') {
+    sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">💧 Water at ' + esc(f.time) + '</div>' +
+      '<div class="muted mt">Amount</div><div class="scroller mt">' + [0.1, 0.15, 0.25, 0.5, 0.75, 1].map(l => '<button class="chip' + (Math.abs(l - f.water) < .001 ? ' on' : '') + '" onclick="RB.edL(this,' + l + ')">' + Math.round(l * 1000) + ' ml</button>').join('') + '</div>' +
+      '<button class="btn pri full mt" onclick="RB.saveEdit()">Save</button>' + del);
+    return;
+  }
+  const per = { k: f.kcal / (n0(f.qty) || 1), p: f.protein / (n0(f.qty) || 1) };
+  RB._edit.per = per;
+  sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(f.item) + '</div><div class="muted">' + esc(f.time) + (f.source === 'Scan' ? ' · scanned' : '') + '</div>' +
+    '<div class="muted mt">Meal</div><div class="seg mt seg4" id="edMeal">' + MEALS.map(m => '<button class="' + (m[0] === RB._edit.meal ? 'on' : '') + '" onclick="RB.edMeal(this,\'' + m[0] + '\')">' + m[1] + ' ' + m[0] + '</button>').join('') + '</div>' +
+    '<div class="muted mt">Servings</div><div class="stepper mt"><button onclick="RB.edQ(-0.5)">−</button><input id="edQ" type="number" inputmode="decimal" step="0.5" value="' + RB._edit.q + '" oninput="RB.edQ(0)"><button onclick="RB.edQ(0.5)">+</button></div>' +
+    '<div class="muted mt" id="edPrev"></div>' +
+    '<button class="btn pri full mt" onclick="RB.saveEdit()">Save changes</button>' + del);
+  edQ(0);
+}
+function edMeal(el, m) { RB._edit.meal = m; document.querySelectorAll('#edMeal button').forEach(b => b.classList.toggle('on', b === el)); }
+function edL(el, l) { RB._edit.l = l; document.querySelectorAll('#sheetBox .chip').forEach(c => c.classList.toggle('on', c === el)); }
+function edQ(x) {
+  const i = $('edQ'); let q = Number(i.value || 1) + x; q = Math.max(0.5, Math.min(20, q)); if (x) i.value = q;
+  RB._edit.q = q; $('edPrev').textContent = '= ' + Math.round(RB._edit.per.k * q) + ' kcal · ' + (Math.round(RB._edit.per.p * q * 10) / 10) + ' g protein';
+}
+function saveEdit() {
+  const e = RB._edit, f = D.food.find(x => x.id === e.id); if (!f) { closeSheet(); return; }
+  const op = { action: 'editFood', cid: e.id };
+  if (f.item === 'Water') { if (Math.abs(e.l - f.water) < .001) { closeSheet(); return; } op.litres = e.l; }
+  else {
+    if (e.meal !== (f.meal || mealOf(f.time))) op.meal = e.meal;
+    if (Math.abs(e.q - (n0(f.qty) || 1)) > .001) op.qty = e.q;
+    if (op.meal == null && op.qty == null) { closeSheet(); return; }
+  }
+  closeSheet(); queue(op); toast('Updated ✓');
+}
 function renderFood() {
   const el = $('p-food'), r = dayRow(cur), T = D.targets;
   if (!r) { el.innerHTML = '<div class="card">Outside the 100 days.</div>'; return; }
@@ -932,9 +1015,7 @@ function renderFood() {
       '<div class="muted mt">' + (pLeft > 0 ? '<b style="color:var(--org)">' + pLeft + ' g protein to go.</b> ' : '<b style="color:var(--grn)">Protein done ✓</b> ') +
       (t.healthK ? 'Includes ' + fmt(t.healthK) + ' kcal from Google Health; log each meal in one place.' : '') + '</div></div>' +
     '<div class="scan"><button class="cam" onclick="RB.camera()"><span>📷</span>Scan meal</button><button class="rec" onclick="RB.library()"><span>🖼️</span>From photos</button></div>' +
-    (logged.length ? '<div class="card"><h3>Logged ' + (cur === todayKey() ? 'today' : label(cur)) + '</h3><div class="list">' + logged.map(f =>
-      '<div class="it"><div class="nm"><b>' + esc(f.item) + (f.qty && f.qty != 1 ? ' × ' + f.qty : '') + (f.pending ? ' <span style="color:var(--yel)">•</span>' : '') + '</b><small>' + esc(f.time) + ' · ' + (Math.round(f.protein * 10) / 10) + ' g P · ' + Math.round(f.carbs) + ' C · ' + Math.round(f.fat) + ' F' + (f.source === 'Scan' ? ' · 📷' : '') + '</small></div>' +
-      '<div class="k">' + fmt(f.kcal) + '</div><button class="del" aria-label="Remove" onclick="RB.delFood(\'' + esc(f.id) + '\')">✕</button></div>').join('') + '</div></div>' : '') +
+    '<div class="card"><h3>' + (cur === todayKey() ? 'Today' : label(cur)) + ' · what you had</h3>' + diaryHTML(cur) + '</div>' +
     (rec.length ? '<div class="card"><h3>⭐ Recent, one tap</h3><div class="list">' + rec.map((f, i) => foodItemHTML(f, i, true)).join('') + '</div></div>' : '') +
     '<div class="card"><h3>Food list</h3><input class="f" placeholder="Search chicken, idli, egg…" value="' + esc(foodQuery) + '" oninput="RB.fq(this.value)">' +
       '<div class="scroller mt">' + Object.keys(CATS).map(c => '<button class="chip' + (c === foodCat ? ' on' : '') + '" onclick="RB.fc(\'' + c + '\')">' + c + '</button>').join('') + '</div>' +
@@ -965,7 +1046,7 @@ function addPicked() {
   if (!(q > 0 && q <= 20)) { toast('Check servings', true); return; }
   closeSheet(); addFood({ item: f.name, qty: q, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }); toast('Added ' + f.name + ' ✓');
 }
-function addFood(item) { item.time = item.time || nowHM(); queue({ action: 'addFood', item: item, cid: uid() }); }
+function addFood(item) { item.time = item.time || nowHM(); item.meal = item.meal || (RB._meal && Date.now() - RB._meal.t < 600000 ? RB._meal.m : mealOf(item.time)); queue({ action: 'addFood', item: item, cid: uid() }); }
 function addCustom() {
   const nm = $('cfName').value.trim(), k = Number($('cfK').value);
   if (!nm || !k) { toast('Name and kcal needed', true); return; }
@@ -1267,7 +1348,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.4.0';
+const VERSION = '2.5.0';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
@@ -1279,7 +1360,7 @@ function start() {
 window.RB = { tab, go, shift, today: todayKey, toggle, stepW, saveDay, water, fq: v => { foodQuery = v; renderFoodList(); }, fc: c => { foodCat = c; renderFood(); },
   pickFood, setQ, qStep, qPrev, addPicked, addCustom, delFood, doDel: id => { queue({ action: 'deleteFood', cid: id }); toast('Removed'); },
   camera, library, runScan, scanTog, scanQ, scanAdd, pickSession, draftSet, copyLast, saveWorkout, sr: n => { statRange = n; renderStats(); }, sl: n => { statLift = n; renderStats(); },
-  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth };
+  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth, editEntry, edMeal, edL, edQ, saveEdit, addTo };
 
 (function () {
   const pt = document;
