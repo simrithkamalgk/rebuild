@@ -1,5 +1,5 @@
 // Rebuild app: offline shell. Data lives in the page's own storage and syncs to Google Sheets.
-const CACHE = 'rebuild-v2.8.2';
+const CACHE = 'rebuild-v2.8.3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
