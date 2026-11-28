@@ -107,7 +107,7 @@ select.f{appearance:none;-webkit-appearance:none}
 .src{font-weight:700;font-size:10px;padding:1px 6px;border-radius:6px;letter-spacing:.2px}
 .src.g{color:#4ADE80;background:rgba(74,222,128,.12)}.src.s{color:#FB7185;background:rgba(251,113,133,.12)}.src.a{color:#38BDF8;background:rgba(56,189,248,.12)}
 [data-theme=light] .src.g{color:#15803D;background:#DCFCE7}[data-theme=light] .src.s{color:#BE123C;background:#FFE4E6}[data-theme=light] .src.a{color:#0369A1;background:#E0F2FE}
-.meal .it .nm small{display:block}.meal .it .nm small.mac{margin-top:1px}.meal .it .nm small.mac i{font-style:normal;font-weight:700}
+.meal .it .nm small{display:block}.meal .it .nm small i.amt{font-style:normal;font-weight:700;color:var(--text);opacity:.85}.meal .it .nm small.mac{margin-top:1px}.meal .it .nm small.mac i{font-style:normal;font-weight:700}
 .meal .it .k{text-align:right;font-weight:800}.meal .it .k small{display:block;font-size:10px;color:var(--muted);font-weight:600}
 .dsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .dsum div{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:8px}
@@ -425,15 +425,15 @@ function plannedSession(r) { const m = (r && r.planned || '').match(/Push|Pull|L
 function applyLocal(op) {
   const r = dayRow(op.date);
   if (op.action === 'saveDay' && r) Object.assign(r, op.fields);
-  if (op.action === 'addFood') { const it = op.item, q = n0(it.qty) || 1; D.food.push({ date: op.date, time: it.time, meal: it.meal || mealOf(it.time), item: it.item, qty: q, kcal: n0(it.kcal) * q, protein: n0(it.protein) * q, carbs: n0(it.carbs) * q, fat: n0(it.fat) * q, water: 0, source: it.source || 'App', id: op.cid, pending: true }); }
-  if (op.action === 'addWater') D.food.push({ date: op.date, time: nowHM(), item: 'Water', qty: null, kcal: 0, protein: 0, carbs: 0, fat: 0, water: op.litres, source: 'App', id: op.cid, pending: true });
+  if (op.action === 'addFood') { const it = op.item, q = n0(it.qty) || 1; D.food.push({ date: op.date, time: it.time, meal: it.meal || mealOf(it.time), amount: q, unit: it.unit || 'serving', item: it.item, qty: q, kcal: n0(it.kcal) * q, protein: n0(it.protein) * q, carbs: n0(it.carbs) * q, fat: n0(it.fat) * q, water: 0, source: it.source || 'App', id: op.cid, pending: true }); }
+  if (op.action === 'addWater') D.food.push({ date: op.date, time: nowHM(), amount: Math.round(op.litres * 1000), unit: 'ml', item: 'Water', qty: null, kcal: 0, protein: 0, carbs: 0, fat: 0, water: op.litres, source: 'App', id: op.cid, pending: true });
   if (op.action === 'deleteFood') D.food = D.food.filter(f => f.id !== op.cid);
   if (op.action === 'editFood') {
     const f = D.food.find(x => x.id === op.cid);
     if (f) {
       if (f.item === 'Water') { if (op.litres != null) f.water = op.litres; }
       else {
-        if (op.qty != null) { const k = op.qty / (n0(f.qty) || 1); ['kcal', 'protein', 'carbs', 'fat'].forEach(m => f[m] = Math.round(n0(f[m]) * k * 10) / 10); f.qty = op.qty; }
+        if (op.qty != null) { const k = op.qty / (n0(f.qty) || 1); ['kcal', 'protein', 'carbs', 'fat'].forEach(m => f[m] = Math.round(n0(f[m]) * k * 10) / 10); f.qty = op.qty; if (f.source !== 'Google Health') f.amount = op.qty; }
         if (op.meal) f.meal = op.meal;
       }
     }
@@ -984,7 +984,9 @@ function recents() {
   const seen = {}, out = [];
   for (let i = D.food.length - 1; i >= 0 && out.length < 8; i--) {
     const f = D.food[i]; if (f.item === 'Water' || seen[f.item]) continue; seen[f.item] = 1;
-    const q = n0(f.qty) || 1; out.push({ name: f.item, serving: 'last: ' + (q !== 1 ? q + ' × ' : '') + 'serving', kcal: f.kcal / q, protein: f.protein / q, carbs: f.carbs / q, fat: f.fat / q });
+    const q = n0(f.qty) || 1, sp = splitServing(f.item), um = String(f.unit || '').match(/^serving\s*\((.*)\)$/);
+    const base = f.source === 'Google Health' ? servingText(f) : um ? um[1] : sp[1];
+    out.push({ name: sp[0], serving: base || '1 serving', kcal: f.kcal / q, protein: f.protein / q, carbs: f.carbs / q, fat: f.fat / q });
   }
   return out;
 }
@@ -995,10 +997,10 @@ function diaryHTML(k) {
   const h = (D.health && D.health[k]) || {};
   const row = f => {
     const gh = f.source === 'Google Health', sp = splitServing(f.item);
-    const qty = !gh && f.qty && f.qty != 1 ? ' × ' + f.qty : '';
+    const sv = servingText(f) || sp[1], qty = '';
     const src = gh ? '<span class="src g">Google Health</span>' : f.source === 'Scan' ? '<span class="src s">Scan</span>' : '<span class="src a">App</span>';
     return '<div class="it" onclick="RB.editEntry(\'' + esc(f.id) + '\')"><div class="nm"><b>' + esc(sp[0]) + qty + (f.pending ? ' <span style="color:var(--yel)">•</span>' : '') + '</b>' +
-      '<small>' + (sp[1] ? esc(sp[1]) + ' · ' : '') + esc(f.time) + ' · ' + src + '</small>' +
+      '<small>' + (sv ? '<i class="amt">' + esc(sv) + '</i> · ' : '') + esc(f.time) + ' · ' + src + '</small>' +
       '<small class="mac"><i style="color:var(--grn)">' + (Math.round(f.protein * 10) / 10) + ' P</i> · ' + Math.round(f.carbs) + ' C · ' + Math.round(f.fat) + ' F</small></div>' +
       '<div class="k">' + fmt(f.kcal) + '<small>kcal</small></div><span class="chev">›</span></div>';
   };
@@ -1020,6 +1022,16 @@ function diaryHTML(k) {
     (water.length ? '<div class="wchips">' + water.map(f => '<button onclick="RB.editEntry(\'' + esc(f.id) + '\')">' + esc(f.time) + '<b>' + Math.round(f.water * 1000) + ' ml</b></button>').join('') + '</div>' : '') +
     (n0(h.water) > 0 ? '<div class="muted">Includes ' + fmt(h.water, 2) + ' L from Google Health.</div>' : '') + '</div>';
   return out;
+}
+/* "170 g", "2 piece", "2 × 1 large" … from the Amount and Unit columns, else from the name */
+function servingText(f) {
+  const a = f.amount, u = String(f.unit || ''), r = x => Math.round(x * 100) / 100;
+  if (a == null || !u) return f.source !== 'Google Health' && f.qty && f.qty != 1 ? '× ' + r(f.qty) : '';
+  if (f.source === 'Google Health') return r(a) + ' ' + u;
+  const m = u.match(/^serving\s*\((.*)\)$/);
+  if (m) return a == 1 ? m[1] : r(a) + ' × ' + m[1];
+  if (u === 'serving') return a == 1 ? '' : r(a) + ' servings';
+  return r(a) + ' ' + u;
 }
 function splitServing(n) { const m = String(n || '').match(/^(.*?)\s*\(([^()]*)\)\s*$/); return m && m[1] ? [m[1], m[2]] : [String(n || ''), '']; }
 function addTo(meal) {
@@ -1056,15 +1068,16 @@ function editEntry(id) {
   const per = { k: f.kcal / (n0(f.qty) || 1), p: f.protein / (n0(f.qty) || 1) };
   RB._edit.per = per;
   if (f.source === 'Google Health') {
-    const sp = splitServing(f.item);
-    sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(sp[0]) + '</div><div class="muted">' + (sp[1] ? esc(sp[1]) + ' · ' : '') + esc(f.time) + '</div>' +
+    const sp = splitServing(f.item), sv = servingText(f) || sp[1];
+    sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(sp[0]) + '</div><div class="muted">' + (sv ? '<b style="color:var(--text)">' + esc(sv) + '</b> · ' : '') + esc(f.time) + '</div>' +
       '<div class="macro mt"><div><b style="color:var(--org)">' + fmt(f.kcal) + '</b><small>kcal</small></div><div><b style="color:var(--grn)">' + (Math.round(f.protein * 10) / 10) + '</b><small>protein</small></div><div><b style="color:var(--yel)">' + Math.round(f.carbs) + '</b><small>carbs</small></div><div><b style="color:var(--pink)">' + Math.round(f.fat) + '</b><small>fat</small></div></div>' +
       '<div class="muted mt">Meal</div><div class="seg mt seg4" id="edMeal">' + MEALS.map(m => '<button class="' + (m[0] === RB._edit.meal ? 'on' : '') + '" onclick="RB.edMeal(this,\'' + m[0] + '\')">' + m[1] + ' ' + m[0] + '</button>').join('') + '</div>' +
       '<div class="ghnote mt"><b>Logged in Google Health</b>You can move it to another meal here. The amount and deleting can\'t be changed here: edit or delete it in the Fitbit / Google Health app, then tap Sync Health and it updates here.</div>' +
       '<button class="btn pri full mt" onclick="RB.saveEdit()">Save meal</button>');
     return;
   }
-  sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(f.item) + '</div><div class="muted">' + esc(f.time) + (f.source === 'Scan' ? ' · scanned' : '') + '</div>' +
+  const spA = splitServing(f.item), svA = servingText(f) || spA[1];
+  sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">' + esc(spA[0]) + '</div><div class="muted">' + (svA ? '<b style="color:var(--text)">' + esc(svA) + '</b> · ' : '') + esc(f.time) + (f.source === 'Scan' ? ' · scanned' : '') + '</div>' +
     '<div class="muted mt">Meal</div><div class="seg mt seg4" id="edMeal">' + MEALS.map(m => '<button class="' + (m[0] === RB._edit.meal ? 'on' : '') + '" onclick="RB.edMeal(this,\'' + m[0] + '\')">' + m[1] + ' ' + m[0] + '</button>').join('') + '</div>' +
     '<div class="muted mt">Servings</div><div class="stepper mt"><button onclick="RB.edQ(-0.5)">−</button><input id="edQ" type="number" inputmode="decimal" step="0.5" value="' + RB._edit.q + '" oninput="RB.edQ(0)"><button onclick="RB.edQ(0.5)">+</button></div>' +
     '<div class="muted mt" id="edPrev"></div>' +
@@ -1130,7 +1143,7 @@ function qPrev() { const f = RB._pick, q = Number($('qIn').value || 1); $('qPrev
 function addPicked() {
   const f = RB._pick, q = Number($('qIn').value || 1);
   if (!(q > 0 && q <= 20)) { toast('Check servings', true); return; }
-  closeSheet(); const it = { item: f.name, qty: q, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }; addFood(it); toast('Added ' + f.name + ' to ' + it.meal + ' ✓');
+  closeSheet(); const it = { item: f.name, qty: q, unit: f.serving ? 'serving (' + f.serving + ')' : 'serving', kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat }; addFood(it); toast('Added ' + f.name + ' to ' + it.meal + ' ✓');
 }
 function addFood(item) { item.time = item.time || nowHM(); item.meal = item.meal || (RB._meal && Date.now() - RB._meal.t < 600000 ? RB._meal.m : mealOf(item.time)); queue({ action: 'addFood', item: item, cid: uid() }); }
 function addCustom() {
@@ -1434,7 +1447,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.7.0';
+const VERSION = '2.7.1';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
