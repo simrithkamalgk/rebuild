@@ -33,6 +33,10 @@ applyTheme();document.addEventListener('DOMContentLoaded',applyTheme);try{matchM
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html{background:var(--bg)}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:15px/1.4 "Google Sans Flex","Google Sans",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+/* iOS 26 colours the status bar from the background-color of a fixed bar touching the top of the page.
+   The glass header has a transparent background-color (gradient + blur), so iOS fell back to black.
+   This solid strip gives it a real colour that follows the theme. */
+#sbar{position:fixed;top:calc(var(--st) * 0);left:0;right:0;height:11px;z-index:20;background-color:var(--bg);pointer-events:none;transition:background-color .3s}
 #app{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;height:var(--app-h,100dvh);display:flex;flex-direction:column;background:var(--bg)}
 #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-bottom:calc(var(--dockB) + 92px);padding-top:var(--topH,150px)}
 :root{--dockB:max(10px, calc(var(--sb) - 12px))}
@@ -40,7 +44,7 @@ body{-webkit-user-select:none;user-select:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:absolute;top:0;left:0;right:0;z-index:5;background:linear-gradient(180deg,rgba(0,0,0,.82),rgba(0,0,0,.6));-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);padding:calc(var(--st) + 6px) 14px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+.top{position:absolute;top:0;left:0;right:0;z-index:5;background:linear-gradient(180deg,rgba(0,0,0,.82),rgba(0,0,0,.6));background-color:transparent;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);padding:calc(var(--st) + 13px) 14px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .brand h1{margin:0;font-size:21px;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
 .brand h1 img{width:28px;height:28px;border-radius:8px}
@@ -342,7 +346,7 @@ svg .tip{transition:transform 1.1s cubic-bezier(.25,.9,.25,1)}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="sbar" aria-hidden="true"></div><div id="app"></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="libIn" accept="image/*" hidden>
 <div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
@@ -1441,11 +1445,9 @@ async function saveCfg() {
   cfg = { url: u, key: k }; LS.set('rb_cfg', cfg); closeSheet(); sync(true);
 }
 function setTheme(m) {
-  const before = document.documentElement.dataset.theme;
   try { localStorage.setItem('rb_theme', m); } catch (e) {}
   applyTheme(); moveInd();
-  // a home-screen app only repaints the status-bar strip on a fresh load, so reload once when the look actually changes
-  if (navigator.standalone && before !== document.documentElement.dataset.theme) { toast('Applying ' + document.documentElement.dataset.theme + ' mode…'); setTimeout(() => location.reload(), 350); return; }
+
   document.querySelectorAll('#segT button').forEach((b, i) => b.classList.toggle('on', ['dark', 'light', 'auto'][i] === m));
   render();
 }
@@ -1473,7 +1475,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.8.1';
+const VERSION = '2.8.2';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
