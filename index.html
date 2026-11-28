@@ -514,13 +514,31 @@ function ringsFor(k) {
     tp = r.gym ? 1 : Math.min(0.97, Math.max(done / planned, n0(r.exMin) / 50));
     tv = r.gym ? 'Done' : done ? done + '/' + planned : '0/' + planned; tg = ''; tu = r.gym ? '' : 'exercises';
   } else {
-    const goal = 8000; tp = n0(r.steps) / goal; tv = fmt(r.steps); tg = '/' + fmt(goal); tu = 'steps';
+    const goal = 8000; tp = n0(r.steps) / goal; tv = tw('ring-move', r.steps, 0); tg = '/' + fmt(goal); tu = 'steps';
   }
   return [
-    { key: 'protein', p: t.protein / T.protein, v: fmt(t.protein), g: '/' + T.protein, u: 'g' },
+    { key: 'protein', p: t.protein / T.protein, v: tw('ring-protein', t.protein, 0), g: '/' + T.protein, u: 'g' },
     { key: 'train', p: tp, v: tv, g: tg, u: tu, rest: rest && !r.gym },
-    { key: 'water', p: t.water / T.water, v: fmt(t.water, 1), g: '/' + T.water, u: 'L' }
+    { key: 'water', p: t.water / T.water, v: tw('ring-water', t.water, 1), g: '/' + T.water, u: 'L' }
   ];
+}
+/* numbers glide from what was on screen to the new value instead of jumping */
+const TWV = {};
+function tw(id, v, d) {
+  if (v == null || v === '' || isNaN(Number(v))) return fmt(v, d);
+  const from = TWV[id] == null ? Number(v) : TWV[id];
+  return '<span data-tw="' + id + '" data-to="' + Number(v) + '" data-dec="' + (d || 0) + '">' + fmt(from, d) + '</span>';
+}
+function runTweens(root) {
+  root.querySelectorAll('[data-tw]').forEach(el => {
+    const id = el.dataset.tw, to = Number(el.dataset.to), d = Number(el.dataset.dec), from = TWV[id] == null ? to : TWV[id];
+    TWV[id] = to;
+    if (from === to || reduceMo()) { el.textContent = fmt(to, d); return; }
+    const t0 = performance.now(), dur = 1100;
+    const step = t => { const e = Math.min(1, (t - t0) / dur), k = 1 - Math.pow(1 - e, 3);
+      el.textContent = fmt(from + (to - from) * k, d); if (e < 1 && el.isConnected) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
 }
 const TAU = Math.PI * 2, MAIN = { size: 172, sw: 21, gap: 2.5 }, MINI = { size: 44, sw: 5.5, gap: 1.2, tip: false };
 const hexRgb = h => [1, 3, 5].map(j => parseInt(h.substr(j, 2), 16));
@@ -564,12 +582,16 @@ function easeSoft(t) { const c1 = 0.75, c3 = c1 + 1; return 1 + c3 * Math.pow(t 
 function animRings(cv, keys, from, to, o, wobDir) {
   if (cv._raf) cancelAnimationFrame(cv._raf);
   const t0 = performance.now(), dur = o.dur || 1300, rm = reduceMo();
+  /* a sync landing mid-sway keeps the sway going instead of snapping it straight */
+  if (wobDir) cv._wob = { dir: wobDir, t0: t0 };
+  else if (cv._wob && t0 - cv._wob.t0 < 1700) wobDir = cv._wob.dir;
+  const wt0 = wobDir ? cv._wob.t0 : t0;
   const step = t => {
     const el = t - t0, e = Math.min(1, el / dur), k = rm ? 1 : easeSoft(e);
     const ps = to.map((v, i) => Math.max(0, from[i] + (v - from[i]) * k));
-    const wob = wobDir && !rm ? keys.map((_, i) => { const tt = Math.max(0, el / 1000 - i * .08); return wobDir * 0.13 * Math.exp(-3.2 * tt) * Math.cos(6.5 * tt); }) : null;
+    const wob = wobDir && !rm ? keys.map((_, i) => { const tt = Math.max(0, (t - wt0) / 1000 - i * .08); return wobDir * 0.13 * Math.exp(-3.2 * tt) * Math.cos(6.5 * tt); }) : null;
     cv._ps = ps; drawRings(cv, keys, ps, Object.assign({}, o, { wob }));
-    if ((e < 1 || (wob && el < 1700)) && cv.isConnected) cv._raf = requestAnimationFrame(step);
+    if ((e < 1 || (wob && t - wt0 < 1700)) && cv.isConnected) cv._raf = requestAnimationFrame(step);
     else { cv._raf = 0; cv._ps = to.slice(); drawRings(cv, keys, to, o); }
   };
   cv._raf = requestAnimationFrame(step);
@@ -619,6 +641,8 @@ function renderToday() {
   }
   const st = [['all', '🏆 Perfect days'], ['protein', '🍗 Protein'], ['train', '💪 Train'], ['water', '💧 Water']].map(x => [x[1], streak(x[0])]).filter(x => x[1] > 0);
   const sessName = rest ? 'Rest day' : r.planned.replace(' + badminton', '');
+  const oldMain = el.querySelector('canvas.ringcv'), oldMini = {};
+  el.querySelectorAll('canvas.mr').forEach(c => { if (c.dataset.k) oldMini[c.dataset.k] = c; });
   el.innerHTML =
     '<div class="card"><div class="hero2"><div class="rings" onclick="RB.replay()">' + '<canvas class="ringcv"></canvas>' + '</div><div class="leg">' +
       rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.key === 'train' && x.rest ? 'Move' : RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
@@ -633,10 +657,10 @@ function renderToday() {
     '<div class="qhint">Hold a button for more</div>' +
     '<div class="card"><h3>This week</h3><div class="wkr">' + wk + '</div></div>' +
     '<div class="minis">' +
-      '<div><b style="color:' + (kOk ? 'var(--grn)' : 'var(--yel)') + '">' + fmt(t.kcal) + '</b><small>kcal / ' + fmt(T.kcal) + '</small></div>' +
-      '<div><b style="color:var(--pur)">' + fmt(r.sleep, 1) + '</b><small>sleep h</small></div>' +
-      '<div><b style="color:var(--teal)">' + fmt(r.steps) + '</b><small>steps</small></div>' +
-      '<div><b style="color:var(--org)">' + fmt(r.burned) + '</b><small>burned</small></div></div>' +
+      '<div><b style="color:' + (kOk ? 'var(--grn)' : 'var(--yel)') + '">' + tw('m-kcal', t.kcal, 0) + '</b><small>kcal / ' + fmt(T.kcal) + '</small></div>' +
+      '<div><b style="color:var(--pur)">' + tw('m-sleep', r.sleep, 1) + '</b><small>sleep h</small></div>' +
+      '<div><b style="color:var(--teal)">' + tw('m-steps', r.steps, 0) + '</b><small>steps</small></div>' +
+      '<div><b style="color:var(--org)">' + tw('m-burn', r.burned, 0) + '</b><small>burned</small></div></div>' +
     '<div class="card"><h3>⚖️ Morning weight <span>' + (r.weight ? 'saved ' + fmt(r.weight, 1) + ' kg' : 'not logged') + '</span></h3>' +
       '<div class="stepper"><button onclick="RB.stepW(-0.1)">−</button><input id="wIn" type="number" inputmode="decimal" step="0.1" value="' + (r.weight || lastWeight(cur) || T.startWeight || '') + '"><button onclick="RB.stepW(0.1)">+</button></div>' +
       '<button class="btn pri full mt" onclick="RB.saveDay({weight:Number(document.getElementById(\'wIn\').value)})">Save weight</button></div>' +
@@ -651,8 +675,15 @@ function renderToday() {
       '<div class="muted mt">Fitbit sync: ' + esc(D.lastSync || '–') + (D.syncStatus && D.syncStatus !== 'OK' ? ' · ' + esc(D.syncStatus).slice(0, 60) : '') + '</div></div>' +
     '<div class="card"><h3>📝 Note</h3><textarea class="f" id="noteIn" rows="2" placeholder="Anything worth remembering">' + esc(r.note) + '</textarea>' +
       '<button class="btn sm mt" onclick="RB.saveDay({note:document.getElementById(\'noteIn\').value})">Save note</button></div>';
-  el.querySelectorAll('canvas.mr').forEach(cv => { const k = cv.dataset.k, rr = k ? ringsFor(k) : null; drawRings(cv, KEYS, rr ? rr.map(x => x.p) : [0, 0, 0], MINI); });
-  const rcv = el.querySelector('canvas.ringcv'); rcv._ps = shownGet(cur).slice(); drawRings(rcv, KEYS, rcv._ps, MAIN);
+  el.querySelectorAll('canvas.mr').forEach(cv => {
+    const k = cv.dataset.k, rr = k ? ringsFor(k) : null, to = rr ? rr.map(x => x.p) : [0, 0, 0], old = k && oldMini[k];
+    if (old) { cv.replaceWith(old); if (old._ps && old._ps.some((v, i) => Math.abs(v - to[i]) > .002)) animRings(old, KEYS, old._ps, to, Object.assign({ dur: 1000 }, MINI)); }
+    else { cv._ps = to; drawRings(cv, KEYS, to, MINI); }
+  });
+  let rcv = el.querySelector('canvas.ringcv');
+  if (oldMain && oldMain._ps) { rcv.replaceWith(oldMain); rcv = oldMain; }   // same canvas keeps moving from where it is
+  else { rcv._ps = shownGet(cur).slice(); drawRings(rcv, KEYS, rcv._ps, MAIN); }
+  runTweens(el);
   if (tabNow === 'today') { ringsEnter(nudgeDx); }
   nudgeDx = 0;
   setTimeout(checkCelebrate, 1200);
@@ -1215,7 +1246,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
