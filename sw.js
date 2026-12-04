@@ -1,5 +1,5 @@
 // Rebuild app: offline shell. Data lives in the page's own storage and syncs to Google Sheets.
-const CACHE = 'rebuild-v2.8.4';
+const CACHE = 'rebuild-v2.9.0';
 const FONTS = 'rebuild-fonts-v1';   // Google Sans, kept across updates so launches never wait for Google
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 

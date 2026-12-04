@@ -144,6 +144,15 @@ select.f{appearance:none;-webkit-appearance:none}
 [data-theme=light] .src.g{color:#15803D;background:#DCFCE7}[data-theme=light] .src.s{color:#BE123C;background:#FFE4E6}[data-theme=light] .src.a{color:#0369A1;background:#E0F2FE}
 .meal .it .nm small{display:block}.meal .it .nm small i.amt{font-style:normal;font-weight:700;color:var(--text);opacity:.85}.meal .it .nm small.mac{margin-top:1px}.meal .it .nm small.mac i{font-style:normal;font-weight:700}
 .meal .it .k{text-align:right;font-weight:800}.meal .it .k small{display:block;font-size:10px;color:var(--muted);font-weight:600}
+.ankle .ak{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ankle .ak div{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:9px 10px}
+.ankle .ak small{display:block;font-size:10.5px;color:var(--muted)}.ankle .ak b{font-size:17px}.ankle .ak b i{font-style:normal;font-size:11px;color:var(--muted)}
+.ptrend{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.ptrend div{background:var(--surf2);border-radius:10px;padding:6px 0}.ptrend b{display:block;font-size:15px}.ptrend small{font-size:10px;color:var(--muted)}
+.painrow{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+.painrow button{border:1px solid var(--border);background:var(--surf2);border-radius:10px;padding:10px 0;font-weight:800;font-size:13px;color:var(--text)}
+.painrow button.on{background:var(--pc);border-color:var(--pc);color:#000}
+.quick button[data-q=train].ankle:not(.done){--qc:#F97316}[data-theme=light] .quick button[data-q=train].ankle:not(.done){--qc:#C2410C}
 .dsum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .dsum div{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:8px}
 .dsum b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.dsum small{display:block;font-size:10px;color:var(--muted)}
@@ -416,6 +425,7 @@ const QI = {
   done: '<circle cx="12" cy="12" r="8.6"/><path d="M8.2 12.3l2.6 2.6 5-5.2"/>',
   health: '<path d="M19.6 12.4a7.6 7.6 0 0 1-13.4 4.4M4.4 11.6A7.6 7.6 0 0 1 17.8 7.2"/><path d="M18.4 3.6v3.9h-3.9M5.6 20.4v-3.9h3.9"/><path d="M8.6 12h1.5l1.1-2.1 1.7 4.2 1.1-2.1h1.4"/>'
 };
+QI.ankle = '<path d="M9 3.5v8.2c0 1.2-.6 2.1-1.6 2.9l-2.2 1.7c-1.4 1.1-.7 3.4 1.1 3.4h9.4c1.6 0 2.8-1.3 2.8-2.9 0-1.4-.9-2.5-2.2-2.8l-3.3-.8V3.5"/><path d="M9 8h4.8M9 11.2h4.8"/>';
 QI.photo = '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 15.5l-4.6-4.4-7.4 8.4"/>';
 const scanBtns = pre => '<button class="cam" onclick="' + pre + 'RB.camera()"><span class="si"><svg viewBox="0 0 24 24">' + QI.scan + '</svg></span><span><b>Scan meal</b><small>AI reads the plate</small></span></button>' +
   '<button class="rec" onclick="' + pre + 'RB.library()"><span class="si"><svg viewBox="0 0 24 24">' + QI.photo + '</svg></span><span><b>From photos</b><small>pick a saved picture</small></span></button>';
@@ -436,6 +446,7 @@ function totals(k) {
   t.healthK = h.kcal;
   return t;
 }
+const isAnkle = r => /^Rest: ankle/.test((r && r.planned) || '');
 function score(k) {
   const r = dayRow(k); if (!r) return null;
   const T = D.targets, t = totals(k);
@@ -443,7 +454,7 @@ function score(k) {
   if (!any) return null;
   const rest = /^Rest/.test(r.planned), gymDay = /Full Body|Push|Pull|Legs|Upper/.test(r.planned);
   let s = (rest ? 1 : (r.gym ? 1 : 0)) + (gymDay ? (r.abs ? 1 : 0) : 1);
-  s += n0(r.steps) >= T.steps ? 1 : 0;
+  s += isAnkle(r) ? (r.rested ? 1 : 0) : (n0(r.steps) >= T.steps ? 1 : 0);
   s += t.protein >= T.protein ? 1 : 0;
   s += (t.kcal > 0 && Math.abs(t.kcal - T.kcal) <= T.kcal * T.tolerance) ? 1 : 0;
   s += t.water >= T.water ? 1 : 0;
@@ -642,12 +653,18 @@ function ringsFor(k) {
     const vol = dayVolume(k);
     if (r.gym) { tv = vol ? tw('ring-train', vol, 0) : '✓'; tg = ''; tu = vol ? 'kg lifted' : 'session done'; }
     else { tv = done + '/' + planned; tg = ''; tu = 'exercises' + (vol ? ' · ' + fmt(vol) + ' kg' : ''); }
+  } else if (isAnkle(r)) {
+    /* ankle recovery: half for keeping weight off, half for logging the check-in */
+    const ck = r.pain != null && r.pain !== '';
+    tp = (r.rested ? .5 : 0) + (ck ? .5 : 0);
+    tv = r.rested && ck ? '✓' : r.rested ? 'Rested' : ck ? 'Pain ' + r.pain : '0/2';
+    tg = ''; tu = r.rested && ck ? 'rested + checked in' : r.rested ? '· log check-in' : ck ? '/10 · tick rested' : 'rest + check-in';
   } else {
     const goal = 8000; tp = n0(r.steps) / goal; tv = tw('ring-move', r.steps, 0); tg = '/' + fmt(goal); tu = 'steps';
   }
   return [
     { key: 'protein', p: t.protein / T.protein, v: tw('ring-protein', t.protein, 0), g: '/' + T.protein, u: 'g' },
-    { key: 'train', p: tp, v: tv, g: tg, u: tu, rest: rest && !r.gym },
+    { key: 'train', p: tp, v: tv, g: tg, u: tu, rest: rest && !r.gym, label: isAnkle(r) && !r.gym ? 'Recovery' : r.gym ? 'Trained' : rest ? 'Move' : 'Train' },
     { key: 'water', p: t.water / T.water, v: tw('ring-water', t.water, 1), g: '/' + T.water, u: 'L' }
   ];
 }
@@ -764,21 +781,23 @@ function renderToday() {
     wk += '<button class="' + (k === cur ? 'sel' : '') + '" onclick="RB.go(\'' + k + '\')">' + '<canvas class="mr" data-k="' + (rr ? k : '') + '"></canvas>' + WD[parseK(k).getDay()].charAt(0) + '</button>';
   }
   const st = [['all', '🏆 Perfect days'], ['protein', '🍗 Protein'], ['train', '💪 Train'], ['water', '💧 Water']].map(x => [x[1], streak(x[0])]).filter(x => x[1] > 0);
-  const sessName = rest ? 'Rest day' : r.planned.replace(' + badminton', '');
+  const sessName = isAnkle(r) ? 'Ankle recovery' : rest ? 'Rest day' : r.planned.replace(' + badminton', '');
   const oldMain = el.querySelector('canvas.ringcv'), oldMini = {};
   el.querySelectorAll('canvas.mr').forEach(c => { if (c.dataset.k) oldMini[c.dataset.k] = c; });
   el.innerHTML =
     '<div class="card"><div class="hero2"><div class="rings" onclick="RB.replay()">' + '<canvas class="ringcv"></canvas>' + '</div><div class="leg">' +
-      rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.key === 'train' && x.rest ? 'Move' : x.key === 'train' && dayRow(cur).gym ? 'Trained' : RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
+      rs.map(x => '<div><div class="lt" style="color:' + RC[x.key].c1 + '">' + (x.label || RC[x.key].name) + '</div><div class="lv">' + x.v + '<small>' + esc(x.g) + ' ' + esc(x.u) + '</small></div></div>').join('') +
     '</div></div>' +
     '<div class="muted mt" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + (cur === todayKey() ? "Today" : label(cur)) + ' · <b style="color:var(--text)">' + esc(sessName) + '</b></span><span>Score <b style="color:var(--yel)">' + (s == null ? '–' : s) + '/8</b></span></div></div>' +
     (st.length ? '<div class="streak">' + st.map(x => '<div>' + x[0] + ' <span style="color:var(--yel)">' + x[1] + '-day streak</span></div>').join('') + '</div>' : '') +
     '<div class="quick">' +
       '<button data-q="water">' + qi(QI.water) + '+250 ml</button>' +
       '<button data-q="scan">' + qi(QI.scan) + 'Scan meal</button>' +
-      '<button data-q="train"' + (r.gym ? ' class="done"' : '') + '>' + qi(r.gym ? QI.done : QI.train) + (r.gym ? 'Gym done' : gymDay ? 'Workout' : 'Train') + '</button>' +
+      (isAnkle(r) && !r.gym ? '<button data-q="train" class="ankle' + (r.rested && hasPain(r) ? ' done' : '') + '">' + qi(r.rested && hasPain(r) ? QI.done : QI.ankle) + 'Ankle</button>'
+        : '<button data-q="train"' + (r.gym ? ' class="done"' : '') + '>' + qi(r.gym ? QI.done : QI.train) + (r.gym ? 'Gym done' : gymDay ? 'Workout' : 'Train') + '</button>') +
       '<button data-q="health" id="qHealth">' + qi(QI.health, healthBusy) + (healthBusy ? 'Syncing…' : 'Sync Health') + '</button></div>' +
     '<div class="qhint">Hold a button for more</div>' +
+    (isAnkle(r) ? ankleCard(r) : '') +
     '<div class="card"><h3>This week</h3><div class="wkr">' + wk + '</div></div>' +
     '<div class="card"><h3>' + (cur === todayKey() ? "Today's" : label(cur)) + ' diary <span style="letter-spacing:0">tap a meal to open</span></h3>' + diaryHTML(cur) + '</div>' +
     '<div class="minis">' +
@@ -791,8 +810,8 @@ function renderToday() {
       '<button class="btn pri full mt" onclick="RB.saveDay({weight:Number(document.getElementById(\'wIn\').value)})">Save weight</button></div>' +
     '<div class="card"><h3>Plan & checklist</h3>' +
       '<select class="f" aria-label="Planned session" onchange="RB.saveDay({planned:this.value})" style="margin-bottom:6px">' + opts + '</select>' +
-      togRow('🏋️ Gym session done', 'gym', r.gym, '', rest ? 'Rest day counts automatically' : '') +
-      togRow('🔥 Abs done', 'abs', r.abs, '', gymDay ? '' : 'Only needed on gym days') +
+      (isAnkle(r) && !r.gym ? '' : togRow('🏋️ Gym session done', 'gym', r.gym, '', rest ? 'Rest day counts automatically' : '')) +
+      (isAnkle(r) ? togRow('🦶 Rested, no weight on the right foot', 'rested', r.rested, '', 'Doctor\'s orders · counts for the score') : togRow('🔥 Abs done', 'abs', r.abs, '', gymDay ? '' : 'Only needed on gym days')) +
       togRow('🍟 Junk or alcohol', 'junk', r.junk, 'bad', '') + '</div>' +
     '<div class="card"><h3>🔥 From Fitbit</h3><div class="macro">' +
       '<div><b style="color:var(--org)">' + fmt(r.burned) + '</b><small>kcal out</small></div><div><b style="color:var(--pink)">' + fmt(r.azm) + '</b><small>zone min</small></div>' +
@@ -834,7 +853,7 @@ function celebrate(kind, rs) {
   const sub = (String(x.v).replace(/<[^>]+>/g, '') + ' ' + (x.g || '') + ' ' + (x.u || '')).replace(/\s+/g, ' ') + (stk > 1 ? ' · ' + stk + '-day streak' : '');
   const o = document.createElement('div'); o.className = 'cele';
   const sz = Math.min(innerWidth * .68, 300);
-  o.innerHTML = '<canvas></canvas><div class="big"><div class="spin3"><canvas class="bc"></canvas></div></div><h2 style="color:' + RC[kind].c2 + '">' + RC[kind].name + ' ring closed!</h2><p>' + esc(sub) + '</p><div class="tap">Tap to continue</div>';
+  o.innerHTML = '<canvas></canvas><div class="big"><div class="spin3"><canvas class="bc"></canvas></div></div><h2 style="color:' + RC[kind].c2 + '">' + (x.label || RC[kind].name) + ' ring closed!</h2><p>' + esc(sub) + '</p><div class="tap">Tap to continue</div>';
   document.body.appendChild(o);
   animRings(o.querySelector('.bc'), [kind], [0], [Math.max(1, x.p)], { size: sz, sw: sz * .16, gap: 0, dur: 1500 });
   const close = () => { o.style.transition = 'opacity .3s'; o.style.opacity = 0; setTimeout(() => o.remove(), 320); };
@@ -925,6 +944,37 @@ function replay() {
   else if (done.length) celebrate(done[0].key, rs);
   else toast('Close a ring to celebrate 🔥');
 }
+/* ---------- ankle recovery check-in ---------- */
+const SWELL = ['None', 'Mild', 'Moderate', 'Severe'];
+const hasPain = r => r && r.pain != null && r.pain !== '';
+const painCol = p => p == null || p === '' ? 'var(--muted)' : p <= 2 ? 'var(--grn)' : p <= 5 ? 'var(--yel)' : 'var(--red)';
+function ankleCard(r) {
+  const days = []; for (let i = 6; i >= 0; i--) { const k = addDays(cur, -i), d = dayRow(k); if (d) days.push([k, d]); }
+  const trend = days.map(x => '<div><b style="color:' + painCol(x[1].pain) + '">' + (hasPain(x[1]) ? x[1].pain : '–') + '</b><small>' + WD[parseK(x[0]).getDay()].charAt(0) + '</small></div>').join('');
+  return '<div class="card ankle"><h3>🦶 Ankle check-in <span style="letter-spacing:0">grade 2 sprain · rest</span></h3>' +
+    '<div class="ak"><div><small>Pain</small><b style="color:' + painCol(r.pain) + '">' + (hasPain(r) ? r.pain + '<i>/10</i>' : '–') + '</b></div>' +
+    '<div><small>Swelling</small><b>' + esc(r.swelling || '–') + '</b></div>' +
+    '<div><small>Weight off</small><b style="color:' + (r.rested ? 'var(--grn)' : 'var(--muted)') + '">' + (r.rested ? '✓ yes' : 'not yet') + '</b></div></div>' +
+    '<div class="muted" style="margin:10px 0 4px">Pain, last 7 days</div><div class="ptrend">' + trend + '</div>' +
+    '<button class="btn pri full mt" onclick="RB.ankleSheet()">' + (hasPain(r) ? 'Update check-in' : 'Log today\'s check-in') + '</button></div>';
+}
+function ankleSheet() {
+  const r = dayRow(cur) || {};
+  RB._ank = { pain: hasPain(r) ? Number(r.pain) : null, swelling: r.swelling || '', rested: !!r.rested };
+  sheet('<div class="grab"></div><div style="font-size:18px;font-weight:800">🦶 Ankle check-in · ' + (cur === todayKey() ? 'today' : label(cur)) + '</div>' +
+    '<div class="muted mt">Pain right now (0 = none, 10 = worst)</div><div class="painrow mt">' +
+      Array.from({ length: 11 }, (_, i) => '<button class="' + (RB._ank.pain === i ? 'on' : '') + '" style="--pc:' + painCol(i) + '" onclick="RB.akSet(\'pain\',' + i + ',this)">' + i + '</button>').join('') + '</div>' +
+    '<div class="muted mt">Swelling</div><div class="seg mt seg4">' + SWELL.map(w => '<button class="' + (r.swelling === w ? 'on' : '') + '" onclick="RB.akSet(\'swelling\',\'' + w + '\',this)">' + w + '</button>').join('') + '</div>' +
+    '<div class="tog mt"><div>Kept weight off the right foot today</div><div class="sw' + (r.rested ? ' on' : '') + '" role="switch" onclick="RB.akSet(\'rested\',!this.classList.contains(\'on\'),this)"></div></div>' +
+    '<button class="btn pri full mt" onclick="RB.akSave()">Save check-in</button>' +
+    '<div class="muted mt" style="font-size:12px">If pain keeps rising, swelling grows, the foot goes numb or cold, or you still can\'t put any weight on it after the rest period, call your doctor.</div>');
+}
+function akSet(k, v, el) {
+  RB._ank[k] = v;
+  if (k === 'rested') el.classList.toggle('on', !!v);
+  else el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el));
+}
+function akSave() { const a = RB._ank; closeSheet(); saveDay({ pain: a.pain, swelling: a.swelling, rested: a.rested }); }
 function toggle(k, el) { const on = !el.classList.contains('on'); const f = {}; f[k] = on; saveDay(f); }
 function stepW(x) { const i = $('wIn'); i.value = (Math.round((Number(i.value || 0) + x) * 10) / 10).toFixed(1); }
 function saveDay(f) {
@@ -938,7 +988,10 @@ function quickMenus(k) {
   const M = {
     water: { tap: () => water(.25), title: 'Add water', four: true, opts: [['100 ml', '', () => water(.1)], ['150 ml', '', () => water(.15)], ['500 ml', '', () => water(.5)], ['750 ml', '', () => water(.75)]] },
     scan: { tap: camera, title: 'Food', opts: [['📷 Camera', 'scan a plate', camera], ['🖼️ Photos', 'scan a saved photo', library], ['🍗 Food log', 'search and add', () => tab('food')], ['📊 Stats', 'protein trend', () => tab('stats')]] },
-    train: { tap: () => tab('train'), title: gymDay ? 'Gym day · ' + esc(r.planned) : 'Training', opts: [
+    train: isAnkle(r) && !r.gym ? { tap: ankleSheet, title: 'Ankle recovery', opts: [
+      [r.rested ? '↩️ Undo rested' : '✅ Rested today', 'kept weight off', () => saveDay({ rested: !r.rested })],
+      ['🦶 Check-in', 'pain + swelling', ankleSheet], ['📊 Stats', 'pain trend', () => tab('stats')], ['🏋️ Train tab', 'when cleared', () => tab('train')]] } :
+    { tap: () => tab('train'), title: gymDay ? 'Gym day · ' + esc(r.planned) : 'Training', opts: [
       [r.gym ? '↩️ Undo gym' : '✅ Gym done', 'closes Train ring', () => saveDay({ gym: !r.gym })],
       [r.abs ? '↩️ Undo abs' : '🔥 Abs done', '', () => saveDay({ abs: !r.abs })],
       ['⏱️ Rest 90 s', 'timer', () => startRest(90, 'Rest')], ['🏋️ Log sets', 'open Train', () => tab('train')]] },
@@ -1262,7 +1315,11 @@ function renderTrain() {
   const chips = ['Push', 'Pull', 'Legs', 'Upper', 'Abs'].map(s => '<button class="chip' + (s === session ? ' on' : '') + '" onclick="RB.pickSession(\'' + s + '\')">' + s + (s === planned ? ' ★' : '') + '</button>').join('');
   let body = '';
   if (!session) {
-    body = '<div class="card center" style="padding:26px 16px"><div style="font-size:42px">🚶</div><div style="font-size:19px;font-weight:800;margin-top:6px">' + (rest ? 'Rest day' : esc(r.planned)) + '</div>' +
+    if (isAnkle(r)) body = '<div class="card center" style="padding:26px 16px"><div style="font-size:42px">🦶</div><div style="font-size:19px;font-weight:800;margin-top:6px">Ankle recovery</div>' +
+      '<div class="muted" style="margin-top:4px">Doctor\'s orders: rest, no weight on the right foot, no exercise for now. Log your ankle check-in on Today.</div>' +
+      '<div class="muted mt">When your doctor or physio clears seated upper-body work, tell Claude and a seated plan goes here.</div>' +
+      '<button class="btn pri mt" onclick="RB.ankleSheet()">Ankle check-in</button></div>';
+    else body = '<div class="card center" style="padding:26px 16px"><div style="font-size:42px">🚶</div><div style="font-size:19px;font-weight:800;margin-top:6px">' + (rest ? 'Rest day' : esc(r.planned)) + '</div>' +
       '<div class="muted" style="margin-top:4px">' + (rest ? 'Walk 8,000+ steps, eat your protein, sleep by 9:45 pm.' : 'No lifting planned.') + '</div>' +
       '<div class="muted mt">Training anyway? Pick a session above.</div></div>';
   } else {
@@ -1376,6 +1433,7 @@ function renderStats() {
     '<div class="card chart"><h3>🍗 Protein (g)</h3>' + svgBars(S.map(p => ({ k: p.k, v: p.t.protein || null })), { target: T.protein, color: p => p.v >= T.protein ? '#34D399' : '#FB923C' }) + '</div>' +
     '<div class="card chart"><h3>🍛 Calories</h3>' + svgBars(S.map(p => ({ k: p.k, v: p.t.kcal || null })), { band: [T.kcal * (1 - T.tolerance), T.kcal * (1 + T.tolerance)], color: p => Math.abs(p.v - T.kcal) <= T.kcal * T.tolerance ? '#34D399' : '#FACC15' }) +
       '<div class="legend"><span><i style="background:#34D399;opacity:.5"></i>target ±10%</span></div></div>' +
+    (S.some(p => isAnkle(p.r)) ? '<div class="card chart"><h3>🦶 Ankle pain <span style="letter-spacing:0">0-10, lower is better</span></h3>' + svgBars(S.map(p => ({ k: p.k, v: hasPain(p.r) ? Number(p.r.pain) : null })), { max: 10, color: p => p.v <= 2 ? '#34D399' : p.v <= 5 ? '#FACC15' : '#F87171' }) + '</div>' : '') +
     '<div class="card chart"><h3>👟 Steps</h3>' + svgBars(S.map(p => ({ k: p.k, v: p.r.steps })), { target: T.steps, color: p => p.v >= T.steps ? '#22D3EE' : '#1e6b7a' }) + '</div>' +
     '<div class="card chart"><h3>😴 Sleep (h)</h3>' + svgBars(S.map(p => ({ k: p.k, v: p.r.sleep })), { target: T.sleep, color: p => p.v >= T.sleep ? '#A78BFA' : '#5b4a8f' }) + '</div>' +
     '<div class="card chart"><h3>🏋️ Strength <span style="letter-spacing:0">est. 1-rep max, kg</span></h3>' +
@@ -1493,7 +1551,7 @@ async function connect() {
 // size the app to the real visible height, so the tab bar sits on the bottom edge
 function fitHeight() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitHeight(); window.addEventListener('resize', fitHeight); window.addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
-const VERSION = '2.8.4';
+const VERSION = '2.9.0';
 function start() {
   shell();
   const h = (location.hash || '').slice(1);
@@ -1505,7 +1563,7 @@ function start() {
 window.RB = { tab, go, shift, today: todayKey, toggle, stepW, saveDay, water, fq: v => { foodQuery = v; renderFoodList(); }, fc: c => { foodCat = c; renderFood(); },
   pickFood, setQ, qStep, qPrev, addPicked, addCustom, delFood, doDel: id => { queue({ action: 'deleteFood', cid: id }); toast('Removed'); },
   camera, library, runScan, scanTog, scanQ, scanAdd, pickSession, draftSet, copyLast, saveWorkout, sr: n => { statRange = n; renderStats(); }, sl: n => { statLift = n; renderStats(); },
-  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth, editEntry, edMeal, edL, edQ, saveEdit, addTo, adSearch, togMeal };
+  saveWeekly, syncInfo, settings, saveCfg, reloadApp, sync, closeSheet, connect, replay, autoRest, restStop, restAdd: n => { RB._restEnd += n * 1000; }, celebrate, setTheme, rerender: () => render(), syncHealth, editEntry, edMeal, edL, edQ, saveEdit, addTo, adSearch, togMeal, ankleSheet, akSet, akSave };
 
 (function () {
   const pt = document;
